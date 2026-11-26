@@ -102,10 +102,10 @@ describe('Carrusel', () => {
     });
   });
 
-  it('desde un scroll desalineado cae en el borde de una tarjeta (redondea)', () => {
-    // El destino es `(Math.round(scrollLeft / paso) ± 1) × paso`. 300 / 216 = 1,39 →
-    // tarjeta 1: Siguiente = 432 y Anterior = 0. 340 / 216 = 1,57 → tarjeta 2: Anterior
-    // = 216 (no 124 = 340 − 216, que es lo que daría sumar el paso sin alinear).
+  it('desde un scroll desalineado va al borde más cercano EN SU DIRECCIÓN', () => {
+    // 300 / 216 = 1,39: está entre la tarjeta 1 (216) y la 2 (432). «Siguiente» va a la
+    // de la derecha (432) y «Anterior» a la de la izquierda (216). Con `Math.round`,
+    // «Anterior» iba a 0 y se saltaba la tarjeta que estaba asomando.
     conRafInstantaneo(() => {
       render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
       const el = pista();
@@ -117,11 +117,27 @@ describe('Carrusel', () => {
 
       medidas(el, { scrollLeft: 300, clientWidth: 400, scrollWidth: 1200 });
       fireEvent.click(izq());
-      expect(Math.round(el.scrollLeft)).toBe(0);
-
-      medidas(el, { scrollLeft: 340, clientWidth: 400, scrollWidth: 1200 });
-      fireEvent.click(izq());
       expect(Math.round(el.scrollLeft)).toBe(216);
+    });
+  });
+
+  it('desde un borde alineado (también con error de subpíxel) avanza y retrocede UNA', () => {
+    // 216 exacto y 215,6 (zoom, anchos fraccionarios) son la MISMA tarjeta. Sin la
+    // tolerancia, desde 215,6 «Siguiente» iría a 216: 0,4 px, un clic que no hace nada.
+    conRafInstantaneo(() => {
+      render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
+      const el = pista();
+      tarjetasDe(el, 200, 16);
+
+      for (const desde of [216, 215.6]) {
+        medidas(el, { scrollLeft: desde, clientWidth: 400, scrollWidth: 1200 });
+        fireEvent.click(der());
+        expect(Math.round(el.scrollLeft)).toBe(432);
+
+        medidas(el, { scrollLeft: desde, clientWidth: 400, scrollWidth: 1200 });
+        fireEvent.click(izq());
+        expect(Math.round(el.scrollLeft)).toBe(0);
+      }
     });
   });
 
@@ -132,7 +148,7 @@ describe('Carrusel', () => {
       render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
       const el = pista();
       tarjetasDe(el, 200, 16);
-      // Tope = 1200 − 400 = 800. Desde 760 (3,52 → tarjeta 4) Siguiente pide 5 × 216 = 1080.
+      // Tope = 1200 − 400 = 800. Desde 760 (3,52) Siguiente pide la tarjeta 4 = 864.
       medidas(el, { scrollLeft: 760, clientWidth: 400, scrollWidth: 1200 });
       fireEvent.click(der());
       expect(Math.round(el.scrollLeft)).toBe(800);

@@ -24,14 +24,23 @@ interface Props {
 /** Cuánto hay que mover el mouse para que sea un arrastre y no un clic tembloroso. */
 const UMBRAL_ARRASTRE = 5;
 
+/** Cuánto de una tarjeta se perdona como error de subpíxel al buscar el borde siguiente. */
+const TOLERANCIA = 0.01;
+
 /**
  * Adónde lleva un clic de flecha: **UNA tarjeta** (2026-11-26). Antes saltaba casi una
  * pantalla (`clientWidth * 0.9`) y el visitante perdía de vista lo que estaba mirando.
  *
- * El paso es el ancho de una tarjeta más el hueco de la grilla, y el destino se ALINEA al
- * borde de una tarjeta (`Math.round`): un clic a mitad de un arrastre o de otra animación
- * cae en una tarjeta entera y no a medias. Acotado a `[0, scrollWidth - clientWidth]`.
- * Devuelve `null` si no hay tarjetas o no miden nada (no hay a dónde ir).
+ * El paso es el ancho de una tarjeta más el hueco de la grilla, y el destino es el borde
+ * de tarjeta MÁS CERCANO EN LA DIRECCIÓN de la flecha: «Siguiente» va al inmediatamente a
+ * la derecha y «Anterior» al inmediatamente a la izquierda. Así un clic a mitad de un
+ * arrastre cae en una tarjeta entera y «Anterior» nunca se salta la que está asomando
+ * (con `Math.round`, desde 300 con paso 216 iba a 0 en vez de a 216).
+ *
+ * `TOLERANCIA` (en unidades de tarjeta) es para el error de subpíxel: con zoom o anchos
+ * fraccionarios un `scrollLeft` «alineado» vale 215,6 y no 216, y sin ella «Siguiente»
+ * movería 0,4 px. Acotado a `[0, scrollWidth - clientWidth]`. Devuelve `null` si no hay
+ * tarjetas o no miden nada (no hay a dónde ir).
  */
 function destinoDeUnaTarjeta(el: HTMLElement, signo: 1 | -1): number | null {
   const primera = el.firstElementChild;
@@ -40,7 +49,12 @@ function destinoDeUnaTarjeta(el: HTMLElement, signo: 1 | -1): number | null {
   const hueco = parseFloat(estilo.columnGap || estilo.gap);
   const paso = primera.getBoundingClientRect().width + (Number.isNaN(hueco) ? 0 : hueco);
   if (!(paso > 0)) return null;
-  const destino = (Math.round(el.scrollLeft / paso) + signo) * paso;
+  const posicion = el.scrollLeft / paso;
+  const tarjeta =
+    signo === 1
+      ? Math.floor(posicion + TOLERANCIA) + 1
+      : Math.ceil(posicion - TOLERANCIA) - 1;
+  const destino = tarjeta * paso;
   return Math.max(0, Math.min(destino, el.scrollWidth - el.clientWidth));
 }
 

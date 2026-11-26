@@ -733,10 +733,12 @@ mouse y sin barra. **Sin librería**: es `overflow-x` + snap + unas pocas línea
   enlaces de las tarjetas son focalizables).
 - **Un clic = UNA tarjeta (2026-11-26).** Antes saltaba `clientWidth × 0,9` (una página) y
   se perdía de vista lo que se estaba mirando. El paso es el ancho del primer hijo + el
-  `column-gap` de la pista, y el destino se ALINEA con `Math.round(scrollLeft / paso)`: un
-  clic a mitad de un arrastre cae en el borde de una tarjeta. ⚠️ Con `round`, desde una
-  posición desalineada «Anterior» puede saltar a la tarjeta de antes de la que asoma (300
-  con paso 216 → 0, no 216): es el comportamiento elegido, fijado en el test.
+  `column-gap` de la pista, y el destino es el borde de tarjeta **más cercano EN LA
+  DIRECCIÓN** de la flecha (Siguiente `floor(pos + ε) + 1`, Anterior `ceil(pos − ε) − 1`,
+  con `pos = scrollLeft / paso` y ε = `TOLERANCIA` = 0,01 tarjeta). ⚠️ **No `Math.round`**:
+  desde 300 con paso 216 mandaba «Anterior» a 0 y se saltaba la tarjeta que asomaba. Y ε no
+  es decorativa: con zoom un borde «alineado» vale 215,6 y sin ella «Siguiente» se movía
+  0,4 px. Las dos mutaciones están medidas en rojo.
 - **Flechas amarillas de 44 px (2026-11-26)**, ícono `ChevronLeft/Right` de lucide.
   ⚠️ **Van centradas en la FOTO, no en la tarjeta**: con `top: 50%` caían sobre la unión
   foto/título y tapaban el título. La foto es 1:1 y mide el ancho de una columna, así que
@@ -751,7 +753,7 @@ mouse y sin barra. **Sin librería**: es `overflow-x` + snap + unas pocas línea
   «devolvía» así. Ahora un clic nuevo cancela el cuadro pendiente y el snap original se
   guarda una sola vez (`snapOriginal`). Con un clic por tarjeta los clics se encadenan, así
   que esto dejó de ser un caso raro.
-- Tests: `ui/Carrusel.spec.tsx` (14). ⚠️ Los del destino le pasan un `requestAnimationFrame`
+- Tests: `ui/Carrusel.spec.tsx` (15). ⚠️ Los del destino le pasan un `requestAnimationFrame`
   que responde con un instante muy posterior: así miden el DESTINO —y su recorte en los dos
   extremos— sin depender de cuadros. El ancho de tarjeta se le inyecta con un
   `getBoundingClientRect` a mano (jsdom da 0, y con paso 0 la flecha no mueve nada).
