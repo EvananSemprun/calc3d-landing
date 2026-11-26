@@ -738,8 +738,11 @@ mouse y sin barra. **Sin librería**: es `overflow-x` + snap + unas pocas línea
   trae. Van ahí y **no** como guardas en el componente: un `typeof X !== 'undefined'` sería
   código muerto en todo navegador real.
 
-**La tarjeta** cambió con él: la foto pasó de `4/3` a **`4/5`** (más alto sin ensanchar la
-tarjeta, que es lo que no se puede tocar), **«Personalizable» bajó de la foto al cuerpo**
+**La tarjeta** cambió con él: la foto pasó de `4/3` a `4/5` y **el 2026-11-26 a `1 / 1`**
+(`.product-photo`, `.product .ph`, y también `.cat-card-foto`, que era `4 / 3`): las fotos
+del catálogo son PNG cuadrados (1254×1254) y con `object-fit: cover` cualquier otra
+proporción las recorta (4/5 cortaba los lados, 4/3 arriba y abajo). Lo exige
+`src/fotos-cuadradas.spec.ts`. **«Personalizable» bajó de la foto al cuerpo**
 —las otras tres insignias son anuncios, ésa es un atributo— y la **etiqueta de categoría se
 esconde cuando toda la franja es de la misma**, derivado de los datos y no de haber pasado
 `categoria`. ⚠️ `TarjetaIndice` no muestra «Personalizable» porque su índice liviano no

@@ -814,7 +814,9 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   .cat-card-foto {
     display: block;
     width: 100%;
-    aspect-ratio: 4 / 3;
+    /* 1 / 1: las fotos del catálogo son cuadradas (1254×1254) y cualquier otra proporción
+       con `cover` las recorta. Era 4 / 3 y cortaba arriba y abajo. */
+    aspect-ratio: 1 / 1;
     object-fit: cover;
     background: var(--surface-2, #0e1a2b);
   }
@@ -878,12 +880,12 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     .product:hover { transform: translateY(-4px); box-shadow: var(--shadow-tarjeta); }
     .product:hover .product-photo { transform: scale(1.05); }
   }
-  /* ⚠️ 4/5 y no 4/3: la foto es lo que vende y en 4/3 quedaba chica contra el bloque de
-     texto. Vertical le da más alto SIN ensanchar la tarjeta, que es lo que no se puede
-     tocar (el ancho lo fija cuántas entran en la fila). El `ph` acompaña, o el hueco de
-     «sin foto» reservaría otra altura y la fila saltaría al cargar. */
-  .product-photo { display: block; aspect-ratio: 4/5; width: 100%; object-fit: cover; background: var(--ink-700); }
-  .product .ph { aspect-ratio: 4/5; border-radius: 0; }
+  /* ⚠️ 1 / 1 (2026-11-26): las fotos del catálogo son PNG cuadrados (1254×1254) y con
+     `object-fit: cover` cualquier otra proporción las recorta (4/5 cortaba los lados).
+     Antes fue 4/5, y antes 4/3. El `ph` acompaña, o el hueco de «sin foto» reservaría otra
+     altura y la fila saltaría al cargar. */
+  .product-photo { display: block; aspect-ratio: 1 / 1; width: 100%; object-fit: cover; background: var(--ink-700); }
+  .product .ph { aspect-ratio: 1 / 1; border-radius: 0; }
   .ph {
     position: relative;
     background-color: var(--ink-700);
