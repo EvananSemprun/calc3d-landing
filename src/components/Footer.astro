@@ -7,6 +7,7 @@
  */
 import isotipo from '../assets/brand/isotipo-amarillo.png';
 import logotipo from '../assets/brand/logotipo-blanco.png';
+import IconoRed from './IconoRed.astro';
 
 interface Props {
   /** Categorías con productos, para los enlaces del pie. */
@@ -45,12 +46,17 @@ const anio = new Date().getFullYear();
         <h4>Contacto</h4>
         {/* `data-astro-reload`: con el `href` todavía en `#`, el router lo tomaría por
             una navegación y reemplazaría el <body>. Ver LinkButton.astro. */}
-        <a href="#" data-bl="cotizar" data-astro-reload>WhatsApp</a>
-        <a href="https://www.instagram.com/banano.lab/" target="_blank" rel="noopener noreferrer">Instagram</a>
+        <a href="#" data-bl="cotizar" data-astro-reload class="flex items-center gap-2"><IconoRed red="whatsapp" />WhatsApp</a>
+        <a
+          href="https://www.instagram.com/banano.lab/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="flex items-center gap-2"><IconoRed red="instagram" />Instagram</a>
         <a
           href="https://whatsapp.com/channel/0029VbEZ0Fl0lwgtvEJqZI03"
           target="_blank"
-          rel="noopener noreferrer">Canal de WhatsApp</a>
+          rel="noopener noreferrer"
+          class="flex items-center gap-2"><IconoRed red="canal" />Canal de WhatsApp</a>
       </div>
     </div>
     <div class="footer-bottom">

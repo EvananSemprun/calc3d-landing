@@ -375,6 +375,7 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   }
   .footer a { display: block; padding: 5px 0; font-size: 15px; color: var(--text-dim); transition: color var(--dur-rapida); }
   .footer a:hover { color: var(--text); }
+  .footer .icono-red { flex: none; }
   .footer .brand { display: inline-flex; padding: 0; }
   .footer .brand-logo { width: 38px; }
   .footer .brand-word { height: 22px; }
