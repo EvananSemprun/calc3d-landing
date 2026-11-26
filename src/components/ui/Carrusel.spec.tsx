@@ -23,6 +23,34 @@ function medidas(el: HTMLElement, { scrollLeft = 0, clientWidth = 400, scrollWid
   fireEvent.scroll(el);
 }
 
+/**
+ * ⚠️ El componente NO usa `behavior: 'smooth'` —medido: no mueve nada— sino una
+ * animación propia con `requestAnimationFrame`. Acá se le da un rAF que responde con un
+ * instante muy posterior, así la animación termina en un paso y el test mide el DESTINO,
+ * que es lo que decide la lógica, sin depender de cuadros.
+ */
+function conRafInstantaneo(fn: () => void) {
+  const rafReal = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    cb(performance.now() + 10_000);
+    return 0;
+  }) as typeof requestAnimationFrame;
+  try {
+    fn();
+  } finally {
+    globalThis.requestAnimationFrame = rafReal;
+  }
+}
+
+/** Da a las tarjetas el ancho que jsdom no calcula y a la pista su hueco (`null` = ilegible). */
+function tarjetasDe(el: HTMLElement, ancho: number, hueco: number | null) {
+  for (const hijo of Array.from(el.children)) {
+    (hijo as HTMLElement).getBoundingClientRect = () =>
+      ({ width: ancho, height: 0, top: 0, left: 0, right: ancho, bottom: 0, x: 0, y: 0, toJSON() {} }) as DOMRect;
+  }
+  if (hueco !== null) el.style.columnGap = `${hueco}px`;
+}
+
 const tarjetas = (
   <>
     <a href="/producto/uno/">Uno</a>
@@ -61,51 +89,129 @@ describe('Carrusel', () => {
     expect(der().disabled).toBe(true);
   });
 
-  it('la flecha mueve la pista al destino correcto, y lo RECORTA en los extremos', () => {
-    // ⚠️ El componente NO usa `behavior: 'smooth'` —medido: no mueve nada— sino una
-    // animación propia con `requestAnimationFrame`. Acá se le da un rAF que responde con
-    // un instante muy posterior, así la animación termina en un paso y el test mide el
-    // DESTINO, que es lo que decide la lógica, sin depender de cuadros.
-    const rafReal = globalThis.requestAnimationFrame;
-    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
-      cb(performance.now() + 10_000);
-      return 0;
-    }) as typeof requestAnimationFrame;
-    try {
+  it('un clic en «Siguiente» avanza UNA tarjeta, no una pantalla', () => {
+    // Tarjetas de 200 px + hueco 16 = paso de 216. Con el salto viejo de página
+    // (clientWidth × 0,9) daría 360 y el visitante perdería de vista lo que miraba.
+    conRafInstantaneo(() => {
       render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
       const el = pista();
+      tarjetasDe(el, 200, 16);
       medidas(el, { scrollLeft: 0, clientWidth: 400, scrollWidth: 1200 });
-
-      // Avanza casi una pantalla: 400 × 0,9 = 360.
       fireEvent.click(der());
-      expect(Math.round(el.scrollLeft)).toBe(360);
-
-      // Y vuelve: 360 − 360 = 0, recortado en 0 y nunca negativo.
-      medidas(el, { scrollLeft: 360, clientWidth: 400, scrollWidth: 1200 });
-      fireEvent.click(izq());
-      expect(Math.round(el.scrollLeft)).toBe(0);
-    } finally {
-      globalThis.requestAnimationFrame = rafReal;
-    }
+      expect(Math.round(el.scrollLeft)).toBe(216);
+    });
   });
 
-  it('no se pasa del final aunque el salto sea más grande que lo que queda', () => {
-    // El recorte del otro extremo: sin él, la pista queda en un scroll imposible y la
-    // flecha derecha no se apagaría nunca.
-    const rafReal = globalThis.requestAnimationFrame;
-    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
-      cb(performance.now() + 10_000);
-      return 0;
-    }) as typeof requestAnimationFrame;
-    try {
+  it('desde un scroll desalineado cae en el borde de una tarjeta (redondea)', () => {
+    // El destino es `(Math.round(scrollLeft / paso) ± 1) × paso`. 300 / 216 = 1,39 →
+    // tarjeta 1: Siguiente = 432 y Anterior = 0. 340 / 216 = 1,57 → tarjeta 2: Anterior
+    // = 216 (no 124 = 340 − 216, que es lo que daría sumar el paso sin alinear).
+    conRafInstantaneo(() => {
       render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
       const el = pista();
-      // Quedan 40 px hasta el final (800 − 760) y el salto pide 360.
+      tarjetasDe(el, 200, 16);
+
+      medidas(el, { scrollLeft: 300, clientWidth: 400, scrollWidth: 1200 });
+      fireEvent.click(der());
+      expect(Math.round(el.scrollLeft)).toBe(432);
+
+      medidas(el, { scrollLeft: 300, clientWidth: 400, scrollWidth: 1200 });
+      fireEvent.click(izq());
+      expect(Math.round(el.scrollLeft)).toBe(0);
+
+      medidas(el, { scrollLeft: 340, clientWidth: 400, scrollWidth: 1200 });
+      fireEvent.click(izq());
+      expect(Math.round(el.scrollLeft)).toBe(216);
+    });
+  });
+
+  it('no se pasa del final ni del principio', () => {
+    // El recorte de los dos extremos: sin él, la pista queda en un scroll imposible y
+    // la flecha no se apagaría nunca.
+    conRafInstantaneo(() => {
+      render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
+      const el = pista();
+      tarjetasDe(el, 200, 16);
+      // Tope = 1200 − 400 = 800. Desde 760 (3,52 → tarjeta 4) Siguiente pide 5 × 216 = 1080.
       medidas(el, { scrollLeft: 760, clientWidth: 400, scrollWidth: 1200 });
       fireEvent.click(der());
       expect(Math.round(el.scrollLeft)).toBe(800);
+
+      medidas(el, { scrollLeft: 0, clientWidth: 400, scrollWidth: 1200 });
+      fireEvent.click(izq());
+      expect(Math.round(el.scrollLeft)).toBe(0);
+    });
+  });
+
+  it('sin hueco legible usa solo el ancho de la tarjeta', () => {
+    conRafInstantaneo(() => {
+      render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
+      const el = pista();
+      tarjetasDe(el, 200, null);
+      medidas(el, { scrollLeft: 0, clientWidth: 400, scrollWidth: 1200 });
+      fireEvent.click(der());
+      expect(Math.round(el.scrollLeft)).toBe(200);
+    });
+  });
+
+  it('si las tarjetas no miden nada, la flecha no mueve la pista', () => {
+    // Un paso de 0 daría NaN (0/0) como destino y dejaría la pista en un scroll roto.
+    conRafInstantaneo(() => {
+      render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
+      const el = pista();
+      medidas(el, { scrollLeft: 100, clientWidth: 400, scrollWidth: 1200 });
+      fireEvent.click(der());
+      expect(el.scrollLeft).toBe(100);
+    });
+  });
+
+  it('dos clics seguidos NO dejan el scroll-snap apagado para siempre', () => {
+    // Con un clic por tarjeta se encadenan clics. El segundo, en medio de la animación
+    // del primero, leía el snap YA apagado y lo «devolvía» apagado: medido en Chrome el
+    // 2026-11-26, la pista quedaba en `scroll-snap-type: none` y dejaba de encajar.
+    // Este rAF ENCOLA los cuadros (no los corre) para poder cortar la animación a mitad.
+    const rafReal = globalThis.requestAnimationFrame;
+    const cancelReal = globalThis.cancelAnimationFrame;
+    const cola = new Map<number, FrameRequestCallback>();
+    let id = 0;
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      cola.set(++id, cb);
+      return id;
+    }) as typeof requestAnimationFrame;
+    globalThis.cancelAnimationFrame = ((n: number) => {
+      cola.delete(n);
+    }) as typeof cancelAnimationFrame;
+    try {
+      render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
+      const el = pista();
+      tarjetasDe(el, 200, 16);
+      el.style.scrollSnapType = 'x mandatory';
+      medidas(el, { scrollLeft: 0, clientWidth: 400, scrollWidth: 1200 });
+
+      fireEvent.click(der()); // arranca y queda a mitad (su cuadro está en la cola)
+      expect(el.style.scrollSnapType).toBe('none');
+      fireEvent.click(der()); // el segundo corta al primero
+
+      // Se corre lo que quedó en la cola con un instante muy posterior: termina.
+      for (const [n, cb] of [...cola]) {
+        cola.delete(n);
+        cb(performance.now() + 10_000);
+      }
+      expect(cola.size).toBe(0);
+      expect(el.style.scrollSnapType).toBe('x mandatory');
     } finally {
       globalThis.requestAnimationFrame = rafReal;
+      globalThis.cancelAnimationFrame = cancelReal;
+    }
+  });
+
+  it('las flechas son íconos ocultos al lector: el nombre lo da el aria-label', () => {
+    render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
+    for (const b of [izq(), der()]) {
+      const svg = b.querySelector('svg');
+      expect(svg).toBeTruthy();
+      expect(svg?.getAttribute('aria-hidden')).toBe('true');
+      expect(b.textContent).toBe('');
     }
   });
 

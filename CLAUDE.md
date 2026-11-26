@@ -728,12 +728,33 @@ mouse y sin barra. **Sin librería**: es `overflow-x` + snap + unas pocas línea
   scroll nativo; interceptarlo es cómo estos componentes terminan sintiéndose peores que
   un scroll normal. Y un arrastre suprime el `click` siguiente **en captura**, o deslizar
   la fila abre una ficha que nadie quiso abrir.
-- Las flechas **se esconden bajo 560 px**: con 1,3 tarjetas, dos botones de 38 px tapan
+- Las flechas **se esconden bajo 560 px**: con 1,3 tarjetas, dos botones de 44 px tapan
   producto, y ahí el dedo es la forma natural. El teclado no se queda sin salida (los
   enlaces de las tarjetas son focalizables).
-- Tests: `ui/Carrusel.spec.tsx` (9). ⚠️ El del destino le pasa un `requestAnimationFrame`
-  que responde con un instante muy posterior: así mide el DESTINO —y su recorte en los dos
-  extremos— sin depender de cuadros.
+- **Un clic = UNA tarjeta (2026-11-26).** Antes saltaba `clientWidth × 0,9` (una página) y
+  se perdía de vista lo que se estaba mirando. El paso es el ancho del primer hijo + el
+  `column-gap` de la pista, y el destino se ALINEA con `Math.round(scrollLeft / paso)`: un
+  clic a mitad de un arrastre cae en el borde de una tarjeta. ⚠️ Con `round`, desde una
+  posición desalineada «Anterior» puede saltar a la tarjeta de antes de la que asoma (300
+  con paso 216 → 0, no 216): es el comportamiento elegido, fijado en el test.
+- **Flechas amarillas de 44 px (2026-11-26)**, ícono `ChevronLeft/Right` de lucide.
+  ⚠️ **Van centradas en la FOTO, no en la tarjeta**: con `top: 50%` caían sobre la unión
+  foto/título y tapaban el título. La foto es 1:1 y mide el ancho de una columna, así que
+  `top` repite la cuenta de `grid-auto-columns` con `100cqw` (`.carrusel` lleva
+  `container-type: inline-size`). **Si cambia la proporción de la foto o esa cuenta, la
+  flecha se descentra sin que nada falle.**
+- **En los extremos la flecha se FUNDE y desaparece** (`opacity: 0` + `visibility` diferida
+  + `pointer-events: none`), con `disabled` puesto. Antes quedaba al 30 %: al ser
+  `position: absolute` no cambia el layout, así que no había nada que conservar.
+- ⚠️ **Dos clics seguidos dejaban el `scroll-snap` apagado PARA SIEMPRE** (medido el
+  2026-11-26): el segundo leía el snap que el primero ya había puesto en `none` y lo
+  «devolvía» así. Ahora un clic nuevo cancela el cuadro pendiente y el snap original se
+  guarda una sola vez (`snapOriginal`). Con un clic por tarjeta los clics se encadenan, así
+  que esto dejó de ser un caso raro.
+- Tests: `ui/Carrusel.spec.tsx` (14). ⚠️ Los del destino le pasan un `requestAnimationFrame`
+  que responde con un instante muy posterior: así miden el DESTINO —y su recorte en los dos
+  extremos— sin depender de cuadros. El ancho de tarjeta se le inyecta con un
+  `getBoundingClientRect` a mano (jsdom da 0, y con paso 0 la flecha no mueve nada).
 - ⚠️ **`setup-dom.ts` ganó dos dobles**, `ResizeObserver` y `matchMedia`, que jsdom no
   trae. Van ahí y **no** como guardas en el componente: un `typeof X !== 'undefined'` sería
   código muerto en todo navegador real.

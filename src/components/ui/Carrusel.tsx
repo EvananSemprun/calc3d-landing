@@ -12,6 +12,7 @@
 // ⚠️ **El deslizamiento táctil NO lo maneja este componente: lo hace el navegador.** El
 // arrastre de abajo se engancha SOLO al puntero de tipo `mouse`. Interceptar el dedo es
 // cómo estos componentes terminan sintiéndose peores que un scroll normal.
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface Props {
@@ -23,6 +24,26 @@ interface Props {
 /** Cuánto hay que mover el mouse para que sea un arrastre y no un clic tembloroso. */
 const UMBRAL_ARRASTRE = 5;
 
+/**
+ * Adónde lleva un clic de flecha: **UNA tarjeta** (2026-11-26). Antes saltaba casi una
+ * pantalla (`clientWidth * 0.9`) y el visitante perdía de vista lo que estaba mirando.
+ *
+ * El paso es el ancho de una tarjeta más el hueco de la grilla, y el destino se ALINEA al
+ * borde de una tarjeta (`Math.round`): un clic a mitad de un arrastre o de otra animación
+ * cae en una tarjeta entera y no a medias. Acotado a `[0, scrollWidth - clientWidth]`.
+ * Devuelve `null` si no hay tarjetas o no miden nada (no hay a dónde ir).
+ */
+function destinoDeUnaTarjeta(el: HTMLElement, signo: 1 | -1): number | null {
+  const primera = el.firstElementChild;
+  if (!primera) return null;
+  const estilo = getComputedStyle(el);
+  const hueco = parseFloat(estilo.columnGap || estilo.gap);
+  const paso = primera.getBoundingClientRect().width + (Number.isNaN(hueco) ? 0 : hueco);
+  if (!(paso > 0)) return null;
+  const destino = (Math.round(el.scrollLeft / paso) + signo) * paso;
+  return Math.max(0, Math.min(destino, el.scrollWidth - el.clientWidth));
+}
+
 export default function Carrusel({ children, etiqueta }: Props) {
   const pista = useRef<HTMLDivElement>(null);
   const [puedeIzq, setPuedeIzq] = useState(false);
@@ -32,6 +53,14 @@ export default function Carrusel({ children, etiqueta }: Props) {
   // Un arrastre termina en un `click` sobre la tarjeta que quedó bajo el cursor: sin esto,
   // deslizar la fila abre un producto que nadie quiso abrir.
   const arrastro = useRef(false);
+  // El cuadro pendiente de la animación y el `scroll-snap` que había ANTES de que
+  // empezara (`null` = no hay animación en curso). ⚠️ Con un clic por tarjeta se
+  // encadenan clics: si el segundo leyera el snap ya apagado por el primero, lo
+  // «devolvería» apagado para siempre (medido el 2026-11-26: la pista quedaba en
+  // `scroll-snap-type: none`). Por eso un clic nuevo cancela el cuadro anterior y conserva
+  // el snap original.
+  const cuadroPendiente = useRef<number | null>(null);
+  const snapOriginal = useRef<string | null>(null);
 
   const medir = useCallback(() => {
     const el = pista.current;
@@ -85,31 +114,38 @@ export default function Carrusel({ children, etiqueta }: Props) {
   const mover = (signo: 1 | -1) => {
     const el = pista.current;
     if (!el) return;
-    // Casi una pantalla, no exactamente: deja una tarjeta de contexto entre página y
-    // página, que es lo que evita perder el hilo al avanzar.
-    const salto = signo * el.clientWidth * 0.9;
     const desde = el.scrollLeft;
-    const hasta = Math.max(0, Math.min(desde + salto, el.scrollWidth - el.clientWidth));
+    const hasta = destinoDeUnaTarjeta(el, signo);
+    if (hasta === null) return;
+
+    if (cuadroPendiente.current !== null) cancelAnimationFrame(cuadroPendiente.current);
+    cuadroPendiente.current = null;
+    if (snapOriginal.current === null) snapOriginal.current = el.style.scrollSnapType;
+    const devolverSnap = () => {
+      el.style.scrollSnapType = snapOriginal.current ?? '';
+      snapOriginal.current = null;
+    };
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      devolverSnap();
       el.scrollLeft = hasta;
       medir();
       return;
     }
 
-    const snap = el.style.scrollSnapType;
     el.style.scrollSnapType = 'none';
     const inicio = performance.now();
     const DURACION = 320;
-    const paso = (ahora: number) => {
+    const cuadro = (ahora: number) => {
       const t = Math.min(1, (ahora - inicio) / DURACION);
       // easeOutCubic: arranca rápido y frena, que es como se siente un empujón.
       const e = 1 - Math.pow(1 - t, 3);
       el.scrollLeft = desde + (hasta - desde) * e;
       if (t < 1) {
-        requestAnimationFrame(paso);
+        cuadroPendiente.current = requestAnimationFrame(cuadro);
       } else {
-        el.style.scrollSnapType = snap;
+        cuadroPendiente.current = null;
+        devolverSnap();
         // ⚠️ **Se vuelve a medir A MANO al terminar, sin esperar el evento `scroll`.**
         // Ese evento se despacha alineado con los cuadros, así que en un navegador con
         // los cuadros famélicos llega tarde o coalescido: medido el 2026-11-11, la fila
@@ -119,7 +155,7 @@ export default function Carrusel({ children, etiqueta }: Props) {
         medir();
       }
     };
-    requestAnimationFrame(paso);
+    cuadroPendiente.current = requestAnimationFrame(cuadro);
   };
 
   return (
@@ -131,7 +167,7 @@ export default function Carrusel({ children, etiqueta }: Props) {
         disabled={!puedeIzq}
         onClick={() => mover(-1)}
       >
-        ‹
+        <ChevronLeft aria-hidden="true" size={22} strokeWidth={2.5} />
       </button>
 
       <div
@@ -179,7 +215,7 @@ export default function Carrusel({ children, etiqueta }: Props) {
         disabled={!puedeDer}
         onClick={() => mover(1)}
       >
-        ›
+        <ChevronRight aria-hidden="true" size={22} strokeWidth={2.5} />
       </button>
     </div>
   );
