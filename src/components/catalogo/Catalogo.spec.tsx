@@ -34,10 +34,10 @@ beforeAll(() => {
 const info: InfoApi = { businessName: 'Banano Lab', whatsappPhone: null, currency: 'USD', rate: null, storageReady: false };
 
 const productos = [
-  adapt({ slug: 'taza', name: 'Taza Grande', priceUsd: 12, minQty: 1 }),
-  adapt({ slug: 'corazon', name: 'Llavero Corazón', priceUsd: 3, minQty: 1 }),
+  adapt({ slug: 'taza', name: 'Taza Grande', priceUsd: 12, minQty: 1, priceTiers: [{ minQty: 10, unitPriceUsd: 10 }] }),
+  adapt({ slug: 'corazon', name: 'Llavero Corazón', priceUsd: 3, minQty: 1, custom: true }),
   adapt({ slug: 'arbol', name: 'Árbol de Navidad', priceUsd: 20, minQty: 1, badge: 'Oferta' }),
-  adapt({ slug: 'mate', name: 'Mate Corazón', priceUsd: 8, minQty: 1 }),
+  adapt({ slug: 'mate', name: 'Mate Corazón', priceUsd: 8, minQty: 1, custom: true }),
 ];
 const raices = [
   { slug: 'llaveros', nombre: 'Llaveros' },
@@ -128,18 +128,18 @@ describe('Catalogo: buscador, chips y orden arriba', () => {
     expect(screen.getByRole('link', { name: 'Ver todo el catálogo' })).toHaveAttribute('href', '/tienda/');
   });
 
-  it('elegir «Precio menor» ordena por precio', async () => {
+  it('elegir «Precio: de menor a mayor» ordena por precio', async () => {
     montar();
-    const orden = screen.getByRole('combobox', { name: 'Ordenar' });
+    const orden = screen.getByRole('combobox', { name: 'Ordenar y filtrar' });
     fireEvent.keyDown(orden, { key: 'Enter' });
-    fireEvent.click(await screen.findByRole('option', { name: 'Precio menor' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Precio: de menor a mayor' }));
     await waitFor(() => expect(nombres()).toEqual(['Llavero Corazón', 'Mate Corazón', 'Taza Grande', 'Árbol de Navidad']));
-    expect(orden).toHaveTextContent('Precio menor');
+    expect(orden).toHaveTextContent('Precio: de menor a mayor');
   });
 
   it('los chips son ENLACES: «Todas» y cada raíz, con aria-current solo en el activo', () => {
     montar();
-    const nav = screen.getByRole('navigation', { name: 'Categorías' });
+    const nav = screen.getByRole('navigation', { name: 'Elige tu categoría' });
     const chips = within(nav).getAllByRole('link');
     expect(chips.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Todas', '/tienda/'],
@@ -185,9 +185,9 @@ describe('Catalogo: buscador, chips y orden arriba', () => {
     // la pantalla: lo que se exige es que el estado SIGA siendo el del router.
     expect(window.history.state).toEqual(expect.objectContaining(ESTADO_ROUTER));
 
-    const orden = screen.getByRole('combobox', { name: 'Ordenar' });
+    const orden = screen.getByRole('combobox', { name: 'Ordenar y filtrar' });
     fireEvent.keyDown(orden, { key: 'Enter' });
-    fireEvent.click(await screen.findByRole('option', { name: 'Precio mayor' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Precio: de mayor a menor' }));
     await waitFor(() => expect(window.location.search).toBe('?q=taza&orden=precio-desc'));
     expect(window.history.state).toEqual(expect.objectContaining(ESTADO_ROUTER));
   });
@@ -237,6 +237,116 @@ describe('Catalogo: estados vacíos de la página estática', () => {
   });
 });
 
+/**
+ * El selector «Ordenar y filtrar» (2026-11-27): dos grupos con rótulo en UN control, y los
+ * filtros «Mostrar solo» cableados de verdad. La función pura (`filtrarPorAtributo`) puede
+ * estar perfecta y el `onValueChange` apuntando a otra cosa: eso solo se ve acá.
+ */
+describe('Catalogo: el selector ordena Y filtra', () => {
+  const selector = () => screen.getByRole('combobox', { name: 'Ordenar y filtrar' });
+  async function elegir(opcion: string) {
+    fireEvent.keyDown(selector(), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('option', { name: opcion }));
+  }
+
+  it('encima de los chips dice «Elige tu categoría», y es el nombre de la fila', () => {
+    montar();
+    expect(screen.getByText('Elige tu categoría')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Elige tu categoría' })).toBeInTheDocument();
+  });
+
+  it('la lista tiene los dos grupos con su rótulo, y ninguna opción de más', async () => {
+    montar();
+    fireEvent.keyDown(selector(), { key: 'Enter' });
+    const grupos = await screen.findAllByRole('group');
+    expect(grupos.map((g) => within(g).getAllByRole('option').map((o) => o.textContent))).toEqual([
+      ['Destacados', 'Precio: de menor a mayor', 'Precio: de mayor a menor'],
+      ['Personalizables', 'Con precio al mayor'],
+    ]);
+    expect(screen.getByText('Ordenar')).toBeInTheDocument();
+    expect(screen.getByText('Mostrar solo')).toBeInTheDocument();
+  });
+
+  it('«Personalizables» deja solo los personalizables, en orden «Destacados», con su insignia', async () => {
+    montar();
+    await elegir('Personalizables');
+    await waitFor(() => expect(nombres()).toEqual(['Llavero Corazón', 'Mate Corazón']));
+    expect(contador()).toBe('2 productos');
+    expect(selector()).toHaveTextContent('Personalizables');
+    for (const tarjeta of screen.getAllByRole('article')) {
+      expect(within(tarjeta).getByText('Personalizable')).toBeInTheDocument();
+    }
+    await waitFor(() => expect(window.location.search).toBe('?solo=personalizables'));
+    expect(window.history.state).toEqual(expect.objectContaining(ESTADO_ROUTER));
+  });
+
+  it('«Con precio al mayor» deja solo los que tienen tramos, con la insignia', async () => {
+    montar();
+    await elegir('Con precio al mayor');
+    await waitFor(() => expect(nombres()).toEqual(['Taza Grande']));
+    expect(within(screen.getByRole('article')).getByText('Precio al mayor')).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe('?solo=al-mayor'));
+  });
+
+  it('el filtro se combina con la búsqueda', async () => {
+    montar();
+    fireEvent.change(campo(), { target: { value: 'mate' } });
+    await elegir('Personalizables');
+    await waitFor(() => expect(nombres()).toEqual(['Mate Corazón']));
+    await waitFor(() => expect(window.location.search).toBe('?q=mate&solo=personalizables'));
+  });
+
+  it('elegir un orden después de un filtro QUITA el filtro (una elección a la vez)', async () => {
+    irA('/tienda/?solo=personalizables');
+    montar();
+    await waitFor(() => expect(nombres()).toHaveLength(2));
+    await elegir('Precio: de mayor a menor');
+    await waitFor(() => expect(nombres()).toHaveLength(4));
+    await waitFor(() => expect(window.location.search).toBe('?orden=precio-desc'));
+  });
+
+  it('se restaura desde ?solo= al montar, y gana sobre ?orden=', async () => {
+    irA('/tienda/?orden=precio-asc&solo=al-mayor');
+    montar();
+    await waitFor(() => expect(nombres()).toEqual(['Taza Grande']));
+    expect(selector()).toHaveTextContent('Con precio al mayor');
+  });
+
+  it('los chips conservan el filtro', async () => {
+    irA('/tienda/?solo=al-mayor');
+    montar();
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Llaveros' })).toHaveAttribute('href', '/tienda/llaveros/?solo=al-mayor'),
+    );
+  });
+
+  it('un filtro sin productos lo dice (en el catálogo) y «Ver todos» vuelve a Destacados', async () => {
+    irA('/tienda/?solo=al-mayor');
+    montar({ lista: productos.filter((p) => p.priceTiers.length === 0) });
+    expect(await screen.findByText('No hay productos con precio al mayor en el catálogo.')).toBeInTheDocument();
+    expect(screen.queryByText(/No encontramos productos/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todos' }));
+    await waitFor(() => expect(nombres()).toHaveLength(3));
+    expect(selector()).toHaveTextContent('Destacados');
+    await waitFor(() => expect(window.location.search).toBe(''));
+  });
+
+  it('en una categoría el vacío dice «en esta categoría»', async () => {
+    irA('/tienda/navidad/?solo=personalizables');
+    montar({ cat: 'navidad', lista: productos.filter((p) => !p.custom) });
+    expect(await screen.findByText('No hay productos personalizables en esta categoría.')).toBeInTheDocument();
+  });
+
+  it('si el filtro SÍ tiene productos y lo vacía la búsqueda, ofrece limpiar la búsqueda', async () => {
+    irA('/tienda/?q=arbol&solo=personalizables');
+    montar();
+    expect(await screen.findByText('No encontramos productos con esa búsqueda.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver todos' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));
+    await waitFor(() => expect(nombres()).toEqual(['Llavero Corazón', 'Mate Corazón']));
+  });
+});
+
 describe('Catalogo: el refresco en vivo con la API respondiendo', () => {
   const vivo = (slug: string, nombre: string, cat?: string) =>
     adapt({ slug, name: nombre, priceUsd: 5, minQty: 1, ...(cat ? { category: { slug: cat, name: cat } } : {}) });
@@ -246,7 +356,7 @@ describe('Catalogo: el refresco en vivo con la API respondiendo', () => {
     { slug: 'tazas', nombre: 'Tazas', parentSlug: null },
   ];
   const chipsEnPantalla = () =>
-    within(screen.getByRole('navigation', { name: 'Categorías' }))
+    within(screen.getByRole('navigation', { name: 'Elige tu categoría' }))
       .getAllByRole('link')
       .map((a) => a.textContent);
 

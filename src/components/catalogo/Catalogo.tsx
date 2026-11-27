@@ -1,42 +1,59 @@
 // Isla del catálogo: el GENERAL (`/tienda/`, todos los productos) o el de UNA categoría
 // (`/tienda/<cat>/`, `/tienda/<cat>/<sub>/`). Es la MISMA pantalla en los dos casos
 // (decisión del dueño, 2026-11-26): arriba buscador por nombre, chips de categoría y
-// orden; sin columna lateral, sin botón «Filtros» y sin mínimo de productos.
+// el selector; sin columna lateral, sin botón «Filtros» y sin mínimo de productos.
+//
+// Desde el 2026-11-27 el selector «Ordenar y filtrar» tiene DOS grupos: «Ordenar»
+// (Destacados · precio ↑ · precio ↓) y «Mostrar solo» (Personalizables · Con precio al
+// mayor). Un control, una elección a la vez (`Vista` en `lib/catalogo.ts`).
 //
 // Recibe los productos de SU página (24, completos, ya renderizados en el HTML) y el
 // ÍNDICE de todo el listado (lo mínimo de cada producto). Dos modos:
-//  - SIN búsqueda y con el orden por defecto: manda el paginado estático (la página 2
-//    es un archivo propio).
-//  - CON búsqueda u otro orden: la isla trabaja sobre el ÍNDICE completo y pagina del
-//    lado del cliente (`?p=`), porque buscar sobre 24 productos mentiría sobre el resto.
+//  - SIN búsqueda y en «Destacados»: manda el paginado estático (la página 2 es un
+//    archivo propio).
+//  - CON búsqueda, otro orden o un filtro: la isla trabaja sobre el ÍNDICE completo y
+//    pagina del lado del cliente (`?p=`), porque buscar sobre 24 productos mentiría sobre
+//    el resto.
 //
 // Los chips son ENLACES (`<a href>`), no estado: la categoría es la ruta, y así Google y
-// el visitante sin JS los siguen. En el cliente se les suman `?q` y `?orden` actuales.
+// el visitante sin JS los siguen. En el cliente se les suman `?q`, `?orden` y `?solo`.
 //
-// La URL refleja la búsqueda (?q&orden&p) y se restaura al cargar. Dos reglas que
+// La URL refleja la búsqueda (?q&orden&solo&p) y se restaura al cargar. Dos reglas que
 // costaron bugs en el sitio viejo, no reintroducir:
 //  1. NO sincronizar la URL antes de haber restaurado: con el estado aún vacío borraría
 //     los parámetros antes de leerlos. (`listo` lo impide.)
 //  2. Sincronizar SIEMPRE, también cuando no hay resultados: una búsqueda que no devuelve
 //     nada igual tiene que quedar en el link. (No hay `return` temprano entre medio.)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import type { InfoApi } from '@/lib/api';
 import { fetchCategorias, fetchProductosCompletos } from '@/lib/api';
 import {
   aplicar,
+  esFiltro,
   ESTADO_INICIAL,
   estadoDesdeUrl,
+  etiquetaDeVista,
+  filtrarPorAtributo,
+  GRUPOS_DE_VISTA,
   hayBusqueda,
   hrefConBusqueda,
-  ORDENES,
   sincronizarUrl,
   vistaDeListado,
   type EstadoCatalogo,
-  type Orden,
+  type Solo,
+  type Vista,
 } from '@/lib/catalogo';
 import {
   conPagina,
@@ -94,11 +111,27 @@ interface Props {
   paginas: number;
 }
 
-// El select de la marca: caja oscura redondeada, lista navy con el elegido en amarillo.
+// El select de la marca (2026-11-27): píldora del MISMO alto, radio, borde y letra que los
+// chips (`.chip` en global.css; el alto sale de `--alto-filtro`, la misma variable), ancho
+// según su texto —no un bloque a ancho completo— y lista navy con el elegido en amarillo.
+// ⚠️ Van como utilidades y no en una clase de global.css: el `SelectTrigger` trae `h-9`,
+// `rounded-md` y `border` como utilidades, y `@layer components` pierde contra ellas.
 const DISPARADOR =
-  'h-11 w-full rounded-xl border-border bg-ink-900/60 px-3.5 data-[size=default]:h-11 dark:bg-ink-900/60';
+  'shop-vista max-w-full rounded-full border-[1.5px] border-border bg-transparent px-3.5 text-[13.5px] font-semibold ' +
+  'text-foreground shadow-none data-[size=default]:h-(--alto-filtro) hover:border-(--card-line-strong) ' +
+  'dark:bg-transparent dark:hover:bg-transparent';
 const LISTA = 'z-[200] rounded-xl border-border bg-ink-700';
 const ITEM = 'rounded-lg focus:bg-ink-600 data-[state=checked]:font-semibold data-[state=checked]:text-primary';
+/** El rótulo de cada grupo de la lista: chico y en mayúsculas espaciadas, como `.shop-rotulo`. */
+const ROTULO_GRUPO = 'px-2 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-[.12em] text-muted-foreground';
+
+/** El texto del estado vacío de un filtro, en la categoría o en todo el catálogo. */
+function sinResultadosDe(solo: Solo, enCategoria: boolean): string {
+  const donde = enCategoria ? 'en esta categoría' : 'en el catálogo';
+  return solo === 'personalizables'
+    ? `No hay productos personalizables ${donde}.`
+    : `No hay productos con precio al mayor ${donde}.`;
+}
 
 /**
  * ⚠️ **El catálogo es REACTIVO sobre lo horneado** (2026-11-08, decisión del dueño).
@@ -177,11 +210,12 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
     setEstado((e) => ({ ...e, q }));
     setPag(1); // otra búsqueda, otro resultado: se vuelve a la primera
   }, []);
-  const cambiarOrden = useCallback((orden: string) => {
-    setEstado((e) => ({ ...e, orden: orden as Orden }));
+  const cambiarVista = useCallback((vista: string) => {
+    setEstado((e) => ({ ...e, vista: vista as Vista }));
     setPag(1);
   }, []);
   const limpiarBusqueda = useCallback(() => buscar(''), [buscar]);
+  const verTodos = useCallback(() => cambiarVista('destacados'), [cambiarVista]);
   const irAPagina = useCallback((n: number) => {
     setPag(n);
     document.getElementById('shopGrid')?.scrollIntoView({ block: 'start' });
@@ -189,7 +223,11 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
 
   const total = activo ? resultados.length : vivo.indice.length;
   const visiblesCliente = activo ? paginaDe(resultados, pagCliente) : [];
-  const etiquetaOrden = ORDENES.find((o) => o.valor === estado.orden)?.etiqueta ?? ORDENES[0].etiqueta;
+  // Sin resultados con un filtro puesto: ¿lo vacía el FILTRO o la búsqueda? Si el filtro
+  // solo ya no encuentra nada, se dice eso y «Ver todos» lo quita; si el filtro sí tiene
+  // productos y lo que no aparece es lo escrito, se ofrece limpiar la búsqueda (quitar el
+  // filtro no la arreglaría).
+  const filtroVacio = esFiltro(estado.vista) && filtrarPorAtributo(vivo.indice, estado.vista).length === 0;
   // En una subcategoría el chip activo es su madre (`cat`). En «Sin categoría» no hay
   // chip propio (no es una categoría del negocio), así que no se marca ninguno.
   // ⚠️ `aria-current="page"` solo cuando el chip lleva a ESTA misma página (la 1 de la
@@ -220,38 +258,52 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
           />
         </div>
 
-        <nav className="chip-row" aria-label="Categorías">
-          {chips.map((c) => (
-            <a
-              key={c.ruta}
-              className="chip"
-              href={hrefConBusqueda(c.ruta, estado)}
-              aria-current={c.activo ? marca : undefined}
-            >
-              {c.nombre}
-            </a>
-          ))}
-        </nav>
-
-        <div className="shop-orden-caja">
-          <Select value={estado.orden} onValueChange={cambiarOrden}>
-            <SelectTrigger className={DISPARADOR} aria-label="Ordenar">
-              <SelectValue>{etiquetaOrden}</SelectValue>
-            </SelectTrigger>
-            <SelectContent position="popper" className={LISTA}>
-              {ORDENES.map((o) => (
-                <SelectItem key={o.valor} value={o.valor} className={ITEM}>
-                  {o.etiqueta}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="shop-categorias">
+          <span className="shop-rotulo" id="rotulo-categorias">
+            Elige tu categoría
+          </span>
+          {/* En ≤560px la fila NO salta de línea: se desliza, sin barra, como el carrusel.
+              `aria-labelledby` hace que el lector de pantalla anuncie el rótulo visible. */}
+          <nav className="chip-row" aria-labelledby="rotulo-categorias">
+            {chips.map((c) => (
+              <a
+                key={c.ruta}
+                className="chip"
+                href={hrefConBusqueda(c.ruta, estado)}
+                aria-current={c.activo ? marca : undefined}
+              >
+                {c.nombre}
+              </a>
+            ))}
+          </nav>
         </div>
       </div>
 
-      <p className="result-count mono dim" role="status" aria-live="polite">
-        {total} producto{total === 1 ? '' : 's'}
-      </p>
+      {/* El contador y el selector en UNA fila (2026-11-27). Antes el selector era un
+          bloque a ancho completo en la barra y el contador, otra fila debajo. */}
+      <div className="shop-resumen">
+        <p className="result-count mono dim" role="status" aria-live="polite">
+          {total} producto{total === 1 ? '' : 's'}
+        </p>
+        <Select value={estado.vista} onValueChange={cambiarVista}>
+          <SelectTrigger className={DISPARADOR} aria-label="Ordenar y filtrar">
+            <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <SelectValue>{etiquetaDeVista(estado.vista)}</SelectValue>
+          </SelectTrigger>
+          <SelectContent position="popper" align="end" className={LISTA}>
+            {GRUPOS_DE_VISTA.map((g) => (
+              <SelectGroup key={g.rotulo}>
+                <SelectLabel className={ROTULO_GRUPO}>{g.rotulo}</SelectLabel>
+                {g.opciones.map((o) => (
+                  <SelectItem key={o.valor} value={o.valor} className={ITEM}>
+                    {o.etiqueta}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       {sinProductos ? (
         // ⚠️ Vale también con un orden elegido (`activo`): con el listado vacío no hay nada
@@ -298,6 +350,13 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
           </div>
           <Paginacion actual={pagCliente} total={totalResultados} cat={cat} sub={sub} onIr={irAPagina} />
         </>
+      ) : esFiltro(estado.vista) && filtroVacio ? (
+        <div className="shop-state" id="shopGrid">
+          <strong>{sinResultadosDe(estado.vista, cat !== null)}</strong>
+          <Button type="button" className="mt-3.5 h-10 px-[18px]" onClick={verTodos}>
+            Ver todos
+          </Button>
+        </div>
       ) : (
         <div className="shop-state" id="shopGrid">
           <strong>No encontramos productos con esa búsqueda.</strong>

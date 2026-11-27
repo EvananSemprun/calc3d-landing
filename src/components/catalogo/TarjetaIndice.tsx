@@ -1,6 +1,8 @@
-// Tarjeta para los resultados de una búsqueda u otro orden: sale del índice del listado
-// (el general o el de una categoría: nombre, precio, foto y lo que el carrito necesita),
-// que es lo que viaja entero a la isla. Sin descripción ni etiquetas, pero CON "Agregar".
+// Tarjeta para los resultados de una búsqueda, otro orden o un filtro: sale del índice del
+// listado (el general o el de una categoría: nombre, precio, foto y lo que el carrito
+// necesita), que es lo que viaja entero a la isla. Sin descripción ni etiqueta de
+// categoría, pero CON "Agregar" y con las insignias de atributo («Personalizable»,
+// «Precio al mayor»), iguales a las de `TarjetaProducto` (2026-11-27).
 // Comparte clases con <TarjetaProducto>, la completa del paginado estático.
 import type { TasaApi } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -10,8 +12,8 @@ import { equivalenteEnMoneda } from '@/lib/precio';
 import { rutaFicha } from '@/lib/producto';
 import type { EntradaIndice } from '@/lib/paginacion';
 import AccionesProducto from './AccionesProducto';
+import InsigniasAtributo, { hayAtributos } from './InsigniasAtributo';
 import { INSIGNIA_DESTACADA, INSIGNIA_NUEVO } from './insignias';
-
 
 export default function TarjetaIndice({ entrada: e, tasa }: { entrada: EntradaIndice; tasa: TasaApi | null }) {
   const ficha = rutaFicha(e.id);
@@ -54,6 +56,11 @@ export default function TarjetaIndice({ entrada: e, tasa }: { entrada: EntradaIn
             <a href={ficha}>{e.name}</a>
           </h3>
         </div>
+        {hayAtributos(e) && (
+          <div className="product-meta">
+            <InsigniasAtributo producto={e} />
+          </div>
+        )}
         <div className="product-foot">
           <span className="price">
             {e.desde && <small className="price-desde">desde </small>}

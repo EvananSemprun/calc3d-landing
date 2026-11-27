@@ -121,6 +121,7 @@ describe('la tarjeta del índice dibuja las mismas insignias que la del paginado
     nuevo: false,
     desde: false,
     compareAt: null,
+    custom: false,
     ...extra,
   });
 
@@ -138,4 +139,65 @@ describe('la tarjeta del índice dibuja las mismas insignias que la del paginado
     render(<TarjetaIndice entrada={entrada({ badge: 'Más vendido' })} tasa={null} />);
     expect(llevaOpacidad(screen.getByText('Más vendido').className)).toBe(false);
   });
+});
+
+/**
+ * «Personalizable» y «Precio al mayor» (2026-11-27), en el CUERPO de LAS DOS tarjetas.
+ * Hasta ese día `TarjetaIndice` no mostraba «Personalizable» porque el índice no llevaba
+ * `custom`: el producto perdía la insignia en cuanto el visitante buscaba u ordenaba. Con
+ * el filtro «Personalizables» eso habría sido absurdo: filtrar por algo que la tarjeta no
+ * dice. Cada caso se corre contra las dos tarjetas, con los MISMOS datos.
+ */
+describe('las insignias de atributo salen igual en las dos tarjetas', () => {
+  const tramos = [{ minQty: 10, unitPriceUsd: 1 }];
+  const tarjetas = [
+    {
+      nombre: 'TarjetaProducto',
+      pintar: (custom: boolean, priceTiers: typeof tramos) =>
+        render(<TarjetaProducto producto={producto({ badge: null, custom, priceTiers })} tasa={null} />),
+    },
+    {
+      nombre: 'TarjetaIndice',
+      pintar: (custom: boolean, priceTiers: typeof tramos) =>
+        render(
+          <TarjetaIndice
+            entrada={{
+              id: 'arbol', name: 'Árbol', price: 8, image: null, priceTiers, minQty: 1, requiresOptions: false,
+              badge: null, nuevo: false, desde: false, compareAt: null, custom,
+            }}
+            tasa={null}
+          />,
+        ),
+    },
+  ];
+
+  for (const t of tarjetas) {
+    it(`${t.nombre}: «Precio al mayor» con tramos, en el cuerpo y no sobre la foto`, () => {
+      const { container } = t.pintar(false, tramos);
+      const insignia = screen.getByText('Precio al mayor');
+      expect(insignia.className).toContain(INSIGNIA_SUAVE.split(' ')[0]);
+      expect(llevaOpacidad(insignia.className)).toBe(false);
+      expect(container.querySelector('.product-body')).toContainElement(insignia);
+      expect(container.querySelector('.product-media')).not.toContainElement(insignia);
+    });
+
+    it(`${t.nombre}: «Personalizable» con custom, en el cuerpo`, () => {
+      const { container } = t.pintar(true, []);
+      const insignia = screen.getByText('Personalizable');
+      expect(container.querySelector('.product-body')).toContainElement(insignia);
+      expect(screen.queryByText('Precio al mayor')).toBeNull();
+    });
+
+    it(`${t.nombre}: las dos juntas, y ninguna sin el dato`, () => {
+      t.pintar(true, tramos);
+      expect(screen.getByText('Personalizable')).toBeInTheDocument();
+      expect(screen.getByText('Precio al mayor')).toBeInTheDocument();
+    });
+
+    it(`${t.nombre}: sin custom ni tramos no inventa ninguna`, () => {
+      t.pintar(false, []);
+      expect(screen.queryByText('Personalizable')).toBeNull();
+      expect(screen.queryByText('Precio al mayor')).toBeNull();
+    });
+  }
 });

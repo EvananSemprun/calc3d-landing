@@ -797,8 +797,8 @@ proporción las recorta (4/5 cortaba los lados, 4/3 arriba y abajo). Lo exige
 `src/fotos-cuadradas.spec.ts`. **«Personalizable» bajó de la foto al cuerpo**
 —las otras tres insignias son anuncios, ésa es un atributo— y la **etiqueta de categoría se
 esconde cuando toda la franja es de la misma**, derivado de los datos y no de haber pasado
-`categoria`. ⚠️ `TarjetaIndice` no muestra «Personalizable» porque su índice liviano no
-lleva `custom`, y ese índice se mantiene mínimo a propósito.
+`categoria`. Desde el 2026-11-27 `TarjetaIndice` **también** muestra «Personalizable» (el
+índice liviano lleva `custom`, que pide el filtro «Personalizables»): ver «Catálogo v2».
 
 **Contraste:** `--text-faint` era `#5d76a0` = **3,90:1** sobre la tarjeta, por debajo del
 4,5 de AA y a 12 px. Pasó a `#7e97bd` = **6,05:1**, todavía por debajo de `--text-dim`
@@ -984,7 +984,9 @@ delegación con `preventDefault`; si el JS falla, el enlace a WhatsApp (que pone
   chip «Todas»); en una subcategoría se conserva «← madre».
 - **Controles, todos arriba y sin columna lateral**: (1) buscador por nombre, (2) chips
   «Todas · raíz 1 · raíz 2…», (3) orden **Destacados** (por defecto) · **Precio menor** ·
-  **Precio mayor**. En escritorio en una fila; en ≤900px apilados.
+  **Precio mayor**. En escritorio en una fila; en ≤900px apilados. ⚠️ **Superado el
+  2026-11-27** por «Catálogo v2» (abajo): el selector también filtra, los rótulos de
+  precio cambiaron y el selector bajó a la fila del contador.
 - **Se ELIMINARON** el filtro de color, el de precio máximo, la columna lateral, el botón
   «Filtros» y el mínimo de productos para mostrar los controles (`MINIMO_PARA_FILTRAR`).
   Si un comentario viejo habla de `?col&max&sort`, `Filtros.tsx` o `valeLaPenaFiltrar`,
@@ -999,7 +1001,7 @@ delegación con `preventDefault`; si el JS falla, el enlace a WhatsApp (que pone
   lleva a ESTA misma página (la 1 del general o de la raíz); en `/…/pagina/N/` y en una
   subcategoría (donde el activo es el de su madre) lleva `"true"`, porque apunta a otra URL.
   Los dos se pintan igual. En `/tienda/sin-categoria/` no hay ninguno. En el cliente el `href`
-  suma `?q` y `?orden` actuales (`hrefConBusqueda`); la página `p` no viaja.
+  suma `?q`, `?orden` y `?solo` actuales (`hrefConBusqueda`); la página `p` no viaja.
 - **Orden**: `destacados` = `destacadosDe` (portada) sin tope; los de precio, estables.
   ⚠️ **La página ESTÁTICA del build también sale en orden «Destacados»**
   (`vistaDeListado`, que usan el build y el refresco en vivo): si saliera en el orden de
@@ -1023,7 +1025,7 @@ con el general vacío: si el refresco trae productos, aparecen sin reconstruir.
 
 ⚠️ Ese índice viaja entero a la isla —y el del general lleva TODOS los
 productos—, así que cada campo se multiplica: lleva lo mínimo (nombre, precio, foto,
-tramos, `badge`, `nuevo`, `compareAt`, `desde`) y **tiene prohibido** `desc`,
+tramos, `badge`, `nuevo`, `compareAt`, `desde` y, desde el 2026-11-27, `custom`) y **tiene prohibido** `desc`,
 `description`, `specs`, `optionGroups`, `images`, `summary` y (desde el 2026-11-26, con el
 filtro de color, su único lector) `colors` — su test exige las claves exactas. `badge`,
 `nuevo` y `compareAt` están para que ordenar no le quite a la tarjeta su insignia ni su
@@ -1045,6 +1047,67 @@ y **nadie se entera**: el visitante solo ve la segunda después de buscar u orde
 con «Nuevo» — `TarjetaIndice` leía `e.nuevo` y el índice no lo llevaba, así que valía
 `undefined`. **Todo test de insignia cubre las dos** (`insignias.spec.tsx`), porque cubrir
 una sola fue exactamente lo que dejó pasar esto.
+
+### Catálogo v2: «Elige tu categoría», filtros en el selector, insignia y móvil compacto (2026-11-27)
+
+Segunda vuelta, pedida por el dueño después de ver el catálogo en su celular. **Decisiones
+del dueño (no reabrir):**
+- Encima de los chips, el rótulo **«Elige tu categoría»** (`.shop-rotulo`, el estilo de
+  `.pdp-opt-group h4`). Es el nombre accesible de la fila (`aria-labelledby`).
+- **UN solo selector** «Ordenar y filtrar» con **dos grupos** (`SelectGroup` +
+  `SelectLabel`): **Ordenar** — «Destacados» · «Precio: de menor a mayor» · «Precio: de
+  mayor a menor» — y **Mostrar solo** — «Personalizables» · «Con precio al mayor». Una
+  elección a la vez: un filtro muestra en orden «Destacados» y se combina con la categoría
+  (la ruta) y la búsqueda.
+- Insignia **«Precio al mayor»** en el cuerpo de LAS DOS tarjetas, junto a
+  «Personalizable» (no sobre la foto).
+- **Móvil compacto**: buscador; rótulo + chips en UNA fila que se desliza; contador y
+  selector en la misma fila.
+
+**Cómo está hecho:**
+- **El estado es `{ q, vista }`** (`Vista = Orden | Solo`, `lib/catalogo.ts`), no `orden` +
+  `solo`: con dos campos el tipo admitiría «precio ↑ Y personalizables», que el control no
+  puede mostrar. `ordenDe(vista)` da el orden que aplica (un filtro → `destacados`).
+- **URL**: los órdenes siguen en `?orden=` (los links viejos `?orden=precio-asc|desc`
+  valen) y los filtros van en `?solo=personalizables|al-mayor`. **Si vienen los dos, gana
+  `solo`**. Al escribir se borra el que no corresponde (venir de `?solo=` y elegir un orden
+  no deja el filtro colgado, que al restaurar ganaría). Cada valor solo vale en SU
+  parámetro (`?solo=precio-asc` se ignora).
+- **«Al mayor» = `tienePrecioAlMayor` (`lib/precio.ts`, `priceTiers.length > 0`)**, el
+  mismo criterio de la tabla de la ficha y una sola definición para el filtro y la
+  insignia. No es un campo del índice: sale de `priceTiers`, que ya viajaba.
+- **Las insignias de atributo son UN componente**, `catalogo/InsigniasAtributo.tsx`, que
+  usan las dos tarjetas (no dos copias del JSX: ver «Las DOS tarjetas»).
+- Con un filtro la isla trabaja sobre el índice y pinta `TarjetaIndice`, como con una
+  búsqueda (`hayBusqueda` cuenta la vista). **Estado vacío propio** si el FILTRO deja la
+  lista vacía: «No hay productos personalizables / con precio al mayor en esta categoría»
+  («en el catálogo» en el general) + «Ver todos» (vuelve a Destacados, conserva `q`). Si el
+  filtro sí tiene productos y lo que vacía es la búsqueda, sale el de siempre con «Limpiar
+  búsqueda»: quitar el filtro no la arreglaría.
+- **Chips y selector miden lo mismo**: `--alto-filtro` (40 con puntero fino, **44** con
+  dedo o ≤560px, el bloque de áreas táctiles). ⚠️ El disparador va con utilidades en el
+  JSX (`DISPARADOR`) y no con una clase de `global.css`: el `SelectTrigger` de shadcn trae
+  `h-9`/`rounded-md`/`border` como utilidades y `@layer components` pierde contra ellas.
+- **≤560px**: `.chip-row` sin wrap, `overflow-x: auto`, sin barra y `scroll-snap`
+  `proximity` (el tratamiento de `.carrusel-pista`); `padding-block: 4px` + margen negativo
+  para que el `overflow` no corte el anillo de foco, y sangrado a la derecha hasta el borde
+  para que el chip cortado se vea. El rótulo va a la izquierda de la fila, en dos renglones
+  de 11 px (`max-width: 7em`). En escritorio va encima de los chips.
+
+**Medido el 2026-11-27** (Playwright + Chrome 158, `dist/` con las variables de
+producción, `/tienda/`, CSS px desde el tope del documento): el primer producto empieza en
+**622 → 574 a 390×844** (la barra de filtros + contador pasó de 216 a 168 px) y en
+**514 → 555 a 1280×800** (escritorio baja 41: el rótulo encima de los chips y el selector
+en la fila del contador). ⚠️ **Lo que queda arriba en el teléfono NO es la barra**: el
+encabezado (kicker + `h1` + el `lead` de 4 renglones) mide 275 px y la cabecera del sitio
+130. Si el dueño quiere el producto más arriba todavía, es ahí, y es una decisión suya.
+
+Tests: `lib/catalogo.spec.ts` (filtros, URL `?solo=`, prioridad de `solo`, chips),
+`lib/paginacion.spec.ts` (claves exactas del índice, ahora con `custom`),
+`Catalogo.spec.tsx` («el selector ordena Y filtra», 11) e `insignias.spec.tsx` (las dos
+insignias en LAS DOS tarjetas, 8). Mutaciones medidas en rojo: el filtro «al mayor»
+ignorando los tramos (6), `TarjetaIndice` sin `InsigniasAtributo` (5), el índice sin
+`custom` (6) y `orden` ganándole a `solo` en la URL (2).
 
 ## El precio de la ficha: total grande, unitario e insignia de ahorro (2026-11-26)
 

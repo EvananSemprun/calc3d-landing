@@ -659,11 +659,20 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   .shop-head { padding-block: clamp(40px, 6vw, 72px) clamp(28px, 4vw, 44px); }
   .shop-head .lead { margin-top: 14px; }
 
-  /* ---------- Barra del catálogo (2026-11-26): buscador · chips · orden ----------
-     Todo arriba, sin columna lateral (decisión del dueño). En escritorio va en UNA fila:
-     buscador flexible hasta 360px, los chips en el medio (con wrap si no entran) y el
-     orden a la derecha. En ≤900px se apila (ver el @media de abajo). */
-  .shop-toolbar { display: flex; align-items: center; gap: 14px 18px; margin-bottom: 14px; }
+  /* ---------- Barra del catálogo (2026-11-26; v2 el 2026-11-27) ----------
+     Todo arriba, sin columna lateral (decisión del dueño). Dos filas:
+       1. `.shop-toolbar`: buscador + «ELIGE TU CATEGORÍA» con sus chips. En escritorio
+          van lado a lado (el buscador alineado con la fila de chips, no con el rótulo).
+       2. `.shop-resumen`: «N productos» a la izquierda y el selector «Ordenar y
+          filtrar» a la derecha, en la MISMA fila. Antes el selector era un bloque a
+          ancho completo dentro de la barra y el contador iba en otra fila debajo.
+     En ≤560px la fila de chips NO salta de línea: se desliza sin barra visible, con el
+     mismo tratamiento que `.carrusel-pista` (ver el @media de abajo).
+
+     `--alto-filtro` es el alto de chips Y selector, una sola definición: 40 con puntero
+     fino y 44 con dedo o ≤560px (el bloque de áreas táctiles del final lo sube). */
+  :root { --alto-filtro: 40px; }
+  .shop-toolbar { display: flex; align-items: flex-end; gap: 14px 18px; margin-bottom: 14px; }
   .shop-buscar { position: relative; flex: 1 1 240px; max-width: 360px; }
   .shop-buscar-icono {
     position: absolute;
@@ -673,15 +682,31 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     color: var(--text-dim);
     pointer-events: none;
   }
-  .shop-orden-caja { flex: 0 0 190px; margin-left: auto; }
-  .result-count { margin: 0 0 22px; font-size: 13px; }
+  .shop-categorias { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; }
+  /* El rótulo chico en mayúsculas espaciadas, el de `.pdp-opt-group h4` de la ficha. */
+  .shop-rotulo {
+    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  .shop-resumen {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .result-count { margin: 0; font-size: 13px; white-space: nowrap; }
   /* Los chips de categoría son ENLACES (`aria-current="page"` en el activo): píldoras,
      el activo en amarillo con texto oscuro. El hover solo cambia color: no mueve nada. */
-  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; min-width: 0; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
   .chip {
     display: inline-flex;
     align-items: center;
-    min-height: 40px;
+    min-height: var(--alto-filtro);
     font-weight: 600;
     font-size: 13.5px;
     padding: 0 16px;
@@ -698,6 +723,11 @@ html[data-bl-navegando] { scroll-behavior: auto; }
      (el chip apunta a otra URL, ver `Catalogo.tsx`). Los dos se ven igual. */
   .chip[aria-current="page"],
   .chip[aria-current="true"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink-900); }
+  /* El disparador del selector («Ordenar y filtrar») es la misma píldora que un chip:
+     alto `--alto-filtro`, radio lleno y borde de 1,5 px. ⚠️ Va con utilidades en el JSX
+     (`DISPARADOR`, `Catalogo.tsx`) y NO acá: el `SelectTrigger` de shadcn trae `h-9`,
+     `rounded-md` y `border` como utilidades, y una regla de `@layer components` pierde
+     siempre contra `@layer utilities`. */
 
   .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Destacados: cuatro por fila en escritorio y DOS en celular. Con una sola columna,
@@ -814,16 +844,43 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   }
 
   @media (max-width: 900px) {
-    /* La barra se apila: buscador a ancho completo, chips con wrap, orden a ancho completo. */
-    .shop-toolbar { flex-direction: column; align-items: stretch; }
+    /* La barra se apila: buscador a ancho completo y debajo el rótulo con los chips. */
+    .shop-toolbar { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 12px; }
     .shop-buscar { flex: none; max-width: none; }
-    .shop-orden-caja { flex: none; margin-left: 0; }
     .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 900px) {
     .shop-grid--destacados { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 560px) {
+    /* Los chips en UNA fila que se desliza (2026-11-27), como `.carrusel-pista`: sin
+       barra del sistema, con snap suave. El `padding-block` deja lugar al anillo de foco
+       (`outline-offset` del foco global), que un `overflow` recortaría; el margen negativo
+       lo devuelve para que la fila no crezca. El sangrado lateral hasta el borde de la
+       pantalla hace que el chip cortado se VEA, que es la señal de que hay más. */
+    .chip-row {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding: 4px 20px;
+      margin: -4px -20px;
+      scroll-padding-inline: 20px;
+    }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip-row > .chip { scroll-snap-align: start; flex: none; }
+    /* «ELIGE TU CATEGORÍA» va en la MISMA fila que los chips (decisión del dueño para el
+       teléfono, 2026-11-27): a la izquierda, fijo y en dos renglones chicos, y los chips
+       se deslizan a su derecha. Encima de los chips costaba una fila entera (25 px). El
+       ancho (7em) deja «ELIGE TU» y «CATEGORÍA» en un renglón cada uno; la fila de chips
+       ya no sangra a la izquierda porque ahí está el rótulo, solo a la derecha. */
+    .shop-categorias { flex-direction: row; align-items: center; gap: 10px; }
+    .shop-rotulo { flex: none; max-width: 7em; font-size: 11px; line-height: 1.3; }
+    .chip-row { flex: 1 1 auto; padding-left: 0; margin-left: 0; scroll-padding-inline: 0 20px; }
+    .shop-toolbar { gap: 10px; margin-bottom: 10px; }
+    .shop-resumen { margin-bottom: 16px; }
     .shop-grid { grid-template-columns: minmax(0, 1fr); }
     /* ⚠️ Destacados NO baja a una columna: el dueño pidió dos en celular. */
     .shop-grid--destacados { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1803,8 +1860,9 @@ img[data-fundir][data-cargando] { opacity: 0; }
   }
   /* 15px de texto a 1.5 de interlínea son ~23: faltan ~21 repartidos arriba y abajo. */
   .footer a { padding-block: 11px; }
-  /* Los chips de categoría del catálogo miden 40 con puntero fino. */
-  .chip { min-height: 44px; }
+  /* Los chips de categoría y el selector del catálogo miden 40 con puntero fino
+     (`--alto-filtro`, declarado con la barra del catálogo). */
+  :root { --alto-filtro: 44px; }
 }
 
 /* ── El FONDO del hero ──────────────────────────────────────────────────────────────

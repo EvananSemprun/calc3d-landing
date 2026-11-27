@@ -16,6 +16,17 @@ export interface TramoPrecio {
   unitPriceUsd?: number;
 }
 
+/**
+ * ¿El producto tiene precio al mayor? Sí cuando trae al menos un tramo: es el mismo
+ * criterio que usa la ficha para mostrar su tabla de mayoreo (`priceTiers.length > 0`).
+ * Una sola definición para la insignia de LAS DOS tarjetas y para el filtro
+ * «Con precio al mayor» del catálogo (2026-11-27): si divergieran, el filtro mostraría
+ * productos sin la insignia, o al revés.
+ */
+export function tienePrecioAlMayor(p: { priceTiers?: readonly TramoPrecio[] | null }): boolean {
+  return (p.priceTiers?.length ?? 0) > 0;
+}
+
 /** Lo mínimo que necesita saber del producto el cálculo del renglón. */
 export interface ProductoConPrecio {
   price: number;

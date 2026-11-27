@@ -16,7 +16,7 @@ export interface EntradaCategoria {
 export const POR_PAGINA = 24;
 
 /**
- * Lo MÍNIMO que los controles (buscador por nombre y orden) necesitan de cada producto
+ * Lo MÍNIMO que los controles (buscador por nombre, orden y filtros) necesitan de cada producto
  * del listado. Viaja a la isla entero, así que cada campo que se agregue se multiplica
  * por el tamaño del listado —y el general los lleva TODOS—: NO meter `summary`, `desc`,
  * `description`, `specs`, `optionGroups` ni `images` — eso reintroduce el HTML de megas
@@ -43,6 +43,11 @@ export interface EntradaIndice {
   desde: boolean;
   /** Precio de lista, para el tachado de la oferta. */
   compareAt: number | null;
+  /** Se puede personalizar. Lo lee el filtro «Personalizables» y la insignia del mismo
+   *  nombre en `TarjetaIndice` (2026-11-27): hasta entonces la tarjeta del índice no la
+   *  mostraba porque este campo no viajaba. «Precio al mayor» NO necesita campo propio:
+   *  se deriva de `priceTiers`, que ya está. */
+  custom: boolean;
 }
 
 export function indiceDeCategoria(productos: readonly ProductoVitrina[]): EntradaIndice[] {
@@ -58,6 +63,7 @@ export function indiceDeCategoria(productos: readonly ProductoVitrina[]): Entrad
     nuevo: p.nuevo,
     compareAt: p.compareAt ?? null,
     desde: hayRecargo(p),
+    custom: p.custom,
   }));
 }
 

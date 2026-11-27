@@ -12,6 +12,7 @@ import { equivalenteEnMoneda } from '@/lib/precio';
 import { hayRecargo, lineaDeTarjeta, rutaFicha, textoDeEntrega, textoDeMinimo, type ProductoVitrina } from '@/lib/producto';
 import type { TasaApi } from '@/lib/api';
 import AccionesProducto from './AccionesProducto';
+import InsigniasAtributo from './InsigniasAtributo';
 import { INSIGNIA_DESTACADA, INSIGNIA_NUEVO, INSIGNIA_OFERTA, INSIGNIA_SUAVE } from './insignias';
 
 
@@ -107,7 +108,7 @@ export default function TarjetaProducto({
               ))}
             </div>
           )}
-          {p.custom && <Badge className={INSIGNIA_SUAVE}>Personalizable</Badge>}
+          <InsigniasAtributo producto={p} />
           {entrega && <span className="mono dim text-xs">{entrega}</span>}
           {minimo && <span className="mono dim text-xs">{minimo}</span>}
         </div>

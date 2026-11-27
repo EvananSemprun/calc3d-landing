@@ -18,7 +18,7 @@ describe('índice de categoría', () => {
   it('trae lo que los controles y el carrito necesitan, y nada más', () => {
     const [e] = indiceDeCategoria([completo]);
     expect(Object.keys(e).sort()).toEqual([
-      'badge', 'compareAt', 'desde', 'id', 'image', 'minQty', 'name', 'nuevo', 'price',
+      'badge', 'compareAt', 'custom', 'desde', 'id', 'image', 'minQty', 'name', 'nuevo', 'price',
       'priceTiers', 'requiresOptions',
     ]);
     // `colors` se sacó con el filtro de color (2026-11-26): su único lector.
@@ -28,7 +28,7 @@ describe('índice de categoría', () => {
     expect(e).toEqual({
       id: 'copa', name: 'copa', price: 24, image: completo.image,
       priceTiers: [], minQty: 1, requiresOptions: false, badge: null, nuevo: false,
-      compareAt: null, desde: false,
+      compareAt: null, desde: false, custom: false,
     });
   });
 
@@ -44,6 +44,11 @@ describe('índice de categoría', () => {
     const [e] = indiceDeCategoria([prod('oferta', { priceUsd: 8, compareAtUsd: 10, badge: 'Nuevo' })]);
     expect(e.badge).toBe('Nuevo');
     expect(e.compareAt).toBe(10);
+  });
+
+  it('«personalizable» viaja en el índice (lo lee el filtro y la insignia de TarjetaIndice)', () => {
+    expect(indiceDeCategoria([prod('nombre', { custom: true })])[0].custom).toBe(true);
+    expect(indiceDeCategoria([prod('liso')])[0].custom).toBe(false);
   });
 
   it('un producto sin foto queda con image null, no undefined', () => {

@@ -208,6 +208,7 @@ const entrada = (extra: Partial<EntradaIndice> = {}): EntradaIndice => ({
   nuevo: false,
   desde: false,
   compareAt: null,
+  custom: false,
   ...extra,
 });
 

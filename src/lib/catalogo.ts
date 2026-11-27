@@ -1,14 +1,18 @@
-// Lógica del catálogo (buscador por nombre, orden y URL compartible). Pura: sin DOM ni
-// React, para poder probarla en node.
+// Lógica del catálogo (buscador por nombre, orden, filtros «Mostrar solo» y URL
+// compartible). Pura: sin DOM ni React, para poder probarla en node.
+//
+// Desde el 2026-11-27 el selector de orden también filtra («Personalizables», «Con
+// precio al mayor»): un solo control, una sola elección (`Vista`). URL `?q&orden&solo&p`.
 //
 // Desde el 2026-11-26 (decisión del dueño) el catálogo tiene TRES controles, todos
 // arriba: buscador por nombre, chips de categoría (son ENLACES, no estado: ver
 // `Catalogo.tsx`) y orden. Se quitaron el filtro de color, el de precio máximo, la
 // columna lateral y el mínimo de productos para mostrar los controles. Si un comentario
-// viejo habla de `?col&max&sort`, está superado: la URL es `?q&orden&p`.
+// viejo habla de `?col&max&sort`, está superado: la URL es `?q&orden&solo&p`.
 import { normalizar, palabrasDe } from './indice-busqueda';
 import { indiceDeCategoria, paginaDe, type EntradaIndice } from './paginacion';
 import { destacadosDe } from './portada';
+import { tienePrecioAlMayor, type TramoPrecio } from './precio';
 import type { ProductoVitrina } from './producto';
 
 export interface Categoria {
@@ -20,27 +24,73 @@ export interface Categoria {
 
 export type Orden = 'destacados' | 'precio-asc' | 'precio-desc';
 
+/** Los filtros «Mostrar solo» (2026-11-27). Van en `?solo=`; los órdenes, en `?orden=`. */
+export type Solo = 'personalizables' | 'al-mayor';
+
+/**
+ * Lo que está elegido en el ÚNICO selector del catálogo: un orden O un filtro, nunca los
+ * dos (decisión del dueño, 2026-11-27: un control, una elección a la vez). Un filtro
+ * muestra en orden «Destacados». Se eligió un solo campo y no `orden` + `solo` porque con
+ * dos campos el tipo admitiría «precio-asc Y personalizables», que el control no puede
+ * mostrar: así el estado imposible no se puede escribir.
+ */
+export type Vista = Orden | Solo;
+
+export interface OpcionVista {
+  valor: Vista;
+  etiqueta: string;
+}
+
 /** Los órdenes, con el rótulo que ve el visitante. El primero es el de por defecto. */
 export const ORDENES: readonly { valor: Orden; etiqueta: string }[] = [
   { valor: 'destacados', etiqueta: 'Destacados' },
-  { valor: 'precio-asc', etiqueta: 'Precio menor' },
-  { valor: 'precio-desc', etiqueta: 'Precio mayor' },
+  { valor: 'precio-asc', etiqueta: 'Precio: de menor a mayor' },
+  { valor: 'precio-desc', etiqueta: 'Precio: de mayor a menor' },
 ];
+
+/** Los filtros «Mostrar solo», con su rótulo. */
+export const FILTROS: readonly { valor: Solo; etiqueta: string }[] = [
+  { valor: 'personalizables', etiqueta: 'Personalizables' },
+  { valor: 'al-mayor', etiqueta: 'Con precio al mayor' },
+];
+
+/** Los dos grupos del selector, en el orden en que se ven. */
+export const GRUPOS_DE_VISTA: readonly { rotulo: string; opciones: readonly OpcionVista[] }[] = [
+  { rotulo: 'Ordenar', opciones: ORDENES },
+  { rotulo: 'Mostrar solo', opciones: FILTROS },
+];
+
+/** El rótulo de una vista (el que muestra el disparador del selector). */
+export function etiquetaDeVista(v: Vista): string {
+  return [...ORDENES, ...FILTROS].find((o) => o.valor === v)?.etiqueta ?? ORDENES[0].etiqueta;
+}
 
 /** Lo que el visitante eligió. La categoría NO está acá: es la RUTA. */
 export interface EstadoCatalogo {
   q: string;
-  orden: Orden;
+  vista: Vista;
 }
 
-export const ESTADO_INICIAL: EstadoCatalogo = { q: '', orden: 'destacados' };
+export const ESTADO_INICIAL: EstadoCatalogo = { q: '', vista: 'destacados' };
+
+const ORDENES_VALIDOS = ORDENES.map((o) => o.valor) as readonly string[];
+const FILTROS_VALIDOS = FILTROS.map((f) => f.valor) as readonly string[];
+
+export function esFiltro(v: Vista): v is Solo {
+  return FILTROS_VALIDOS.includes(v);
+}
+
+/** El orden que aplica una vista: un filtro muestra en «Destacados». */
+export function ordenDe(v: Vista): Orden {
+  return esFiltro(v) ? 'destacados' : v;
+}
 
 /**
  * ¿Hay algo elegido que cambie lo que se ve? Una consulta de puros espacios o signos no
  * cuenta (no tiene palabras): con ella se sigue viendo la página estática del build.
  */
 export function hayBusqueda(e: EstadoCatalogo): boolean {
-  return palabrasDe(e.q).length > 0 || e.orden !== 'destacados';
+  return palabrasDe(e.q).length > 0 || e.vista !== 'destacados';
 }
 
 /**
@@ -89,38 +139,66 @@ export function vistaDeListado(
   return { productos: paginaDe(enOrden, pagina), indice: indiceDeCategoria(enOrden) };
 }
 
-/** Filtra por nombre y ordena: lo que pinta la isla con una búsqueda u otro orden. */
-export function aplicar<T extends { name: string; price: number; badge?: string | null }>(
+/** Lo mínimo que los filtros «Mostrar solo» leen de cada producto (está en el índice). */
+interface ConAtributos {
+  custom: boolean;
+  priceTiers?: readonly TramoPrecio[] | null;
+}
+
+/**
+ * Deja los que cumplen el filtro. `personalizables` = `custom`; `al-mayor` = con algún
+ * tramo (`tienePrecioAlMayor`, la MISMA regla que dibuja la insignia en las dos tarjetas).
+ */
+export function filtrarPorAtributo<T extends ConAtributos>(lista: readonly T[], solo: Solo): T[] {
+  if (solo === 'personalizables') return lista.filter((p) => p.custom);
+  return lista.filter((p) => tienePrecioAlMayor(p));
+}
+
+/**
+ * Lo que pinta la isla con una búsqueda, otro orden o un filtro: busca por nombre, deja
+ * los del filtro (si hay uno) y ordena. Con un filtro el orden es «Destacados».
+ */
+export function aplicar<T extends { name: string; price: number; badge?: string | null } & ConAtributos>(
   lista: readonly T[],
   e: EstadoCatalogo,
 ): T[] {
-  return ordenar(filtrarPorNombre(lista, e.q), e.orden);
+  const porNombre = filtrarPorNombre(lista, e.q);
+  const filtrados = esFiltro(e.vista) ? filtrarPorAtributo(porNombre, e.vista) : porNombre;
+  return ordenar(filtrados, ordenDe(e.vista));
 }
 
-const ORDENES_VALIDOS = ORDENES.map((o) => o.valor) as readonly string[];
-
 /**
- * Restaura desde la URL (vista compartible). Un `orden` desconocido se IGNORA, y los
- * parámetros de los filtros viejos (`col`, `max`, `sort`, `cat`, `mat`) también: un
- * enlace guardado antes del 2026-11-26 abre el catálogo sin filtrar, no roto.
- * `search` es `location.search`.
+ * Restaura desde la URL (vista compartible). Los órdenes viajan en `?orden=` (los links
+ * de antes del 2026-11-27, `?orden=precio-asc|precio-desc`, siguen valiendo) y los
+ * filtros en `?solo=`. Si vienen los dos, GANA `solo`: el selector muestra una sola cosa.
+ * Un valor desconocido se IGNORA, y los parámetros de los filtros viejos (`col`, `max`,
+ * `sort`, `cat`, `mat`) también: un enlace guardado antes del 2026-11-26 abre el
+ * catálogo sin filtrar, no roto. `search` es `location.search`.
  */
 export function estadoDesdeUrl(search: string): EstadoCatalogo {
   const params = new URLSearchParams(search);
   const orden = params.get('orden');
-  return {
-    q: (params.get('q') ?? '').trim(),
-    orden: orden && ORDENES_VALIDOS.includes(orden) ? (orden as Orden) : 'destacados',
-  };
+  const solo = params.get('solo');
+  const vista: Vista =
+    solo && FILTROS_VALIDOS.includes(solo)
+      ? (solo as Solo)
+      : orden && ORDENES_VALIDOS.includes(orden)
+        ? (orden as Orden)
+        : 'destacados';
+  return { q: (params.get('q') ?? '').trim(), vista };
 }
 
-/** Escribe (o borra) `q` y `orden` en unos parámetros. Lo por defecto no se escribe. */
+/** Escribe (o borra) `q`, `orden` y `solo` en unos parámetros. Lo por defecto no se escribe. */
 function escribir(params: URLSearchParams, e: EstadoCatalogo): void {
   const q = e.q.trim();
   if (q) params.set('q', q);
   else params.delete('q');
-  if (e.orden !== 'destacados') params.set('orden', e.orden);
-  else params.delete('orden');
+  // Uno de los dos, nunca ambos: el otro se BORRA (venir de `?solo=` y elegir un orden
+  // no puede dejar el filtro colgado en la URL, que al restaurar ganaría).
+  params.delete('orden');
+  params.delete('solo');
+  if (esFiltro(e.vista)) params.set('solo', e.vista);
+  else if (e.vista !== 'destacados') params.set('orden', e.vista);
 }
 
 /**
@@ -135,8 +213,8 @@ export function sincronizarUrl(href: string, e: EstadoCatalogo): string {
 }
 
 /**
- * El `href` de un chip de categoría conservando la búsqueda y el orden actuales: tocar
- * «Llaveros» con «taza» escrito lleva a `/tienda/llaveros/?q=taza`. La página (`p`) NO
+ * El `href` de un chip de categoría conservando la búsqueda, el orden y el filtro
+ * actuales: tocar «Llaveros» con «taza» escrito lleva a `/tienda/llaveros/?q=taza`. La página (`p`) NO
  * viaja: en otra categoría es otro resultado.
  */
 export function hrefConBusqueda(ruta: string, e: EstadoCatalogo): string {
