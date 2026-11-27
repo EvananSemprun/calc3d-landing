@@ -43,31 +43,38 @@ el error no menciona el puerto. `--strictPort` hace fallar si está ocupado en v
 saltar a otro.
 
 ### Estructura (`src/`)
-- `src/pages/` — las rutas. `index.astro` (inicio), `tienda/index.astro` (índice de
-  categorías + destacados; **ya no lista el catálogo entero**), `producto/[slug].astro`
+- `src/pages/` — las rutas. `index.astro` (inicio), `tienda/index.astro` (el **catálogo
+  general**, página 1, desde el 2026-11-26 — ver «Catálogo» abajo), `producto/[slug].astro`
   (ficha, **una página por producto** vía `getStaticPaths`), `impresion-3d/index.astro`,
   `404.astro`, `robots.txt.ts` (robots dinámico) e `indice-busqueda.json.ts` (el índice
   del buscador, generado en el build).
-  - **Listados por categoría** (todos pintan `components/catalogo/ListadoCategoria.astro`):
-    `/tienda/<cat>/`, `/tienda/<cat>/<sub>/` y, de la página 2 en adelante,
+  - **Listados** (todos pintan `components/catalogo/ListadoCatalogo.astro`, que hasta el
+    2026-11-26 se llamaba `ListadoCategoria.astro`): el **general** `/tienda/` y
+    `/tienda/pagina/<n>/` (`tienda/pagina/[page].astro`, `rutasDelGeneral`), y los de
+    categoría `/tienda/<cat>/`, `/tienda/<cat>/<sub>/` y, de la página 2 en adelante,
     `/tienda/<cat>/pagina/<n>/` y `/tienda/<cat>/<sub>/pagina/<n>/`. `pagina` va en el
     MEDIO: con `/tienda/<cat>/2/` el número chocaría con una subcategoría. La página 1 es
     la ruta sin `pagina` (dos URLs para el mismo contenido sería contenido duplicado).
     Solo existen los listados que tienen productos (una ruta vacía sería una página en
-    blanco indexable). Los `getStaticPaths` de las cuatro salen de `rutasDeListado`.
+    blanco indexable). Los `getStaticPaths` de las cuatro de categoría salen de
+    `rutasDeListado`. ⚠️ **`/tienda/pagina/<n>/` y `/tienda/[categoria]/[subcategoria]/`
+    tienen la misma forma**: Astro le da prioridad al segmento estático `pagina`, así que
+    una categoría con slug `pagina` quedaría tapada sin avisar. Por eso `listadosDe`
+    **rompe el build** si existe una (`SLUG_PAGINA`), raíz o hija, igual que con
+    `sin-categoria`.
   - **`/tienda/sin-categoria/`**: el listado de los productos sin categoría (o con una
     que ya no existe), para que no queden invisibles. ⚠️ **NO es una categoría**:
     (`Listado.sinCategoria`) queda fuera de `raices` —es decir, del pie de TODAS las
     páginas—, lleva `noindex` (también sus páginas de paginado) y está filtrado del
-    sitemap en `astro.config.mjs`. Solo aparece en el índice de `/tienda/`
-    (`categoriasDelIndice`). Antes un solo producto sin asignar ponía un enlace
+    sitemap en `astro.config.mjs`. Sus productos se ven en el catálogo general
+    (`/tienda/` los incluye) y no tiene chip. Antes un solo producto sin asignar ponía un enlace
     "Sin categoría" en el pie del sitio entero. Una categoría real con ese slug
     **rompe el build** a propósito.
 - `src/layouts/Base.astro` — `<head>` parametrizable (title/description/canonical/OG/
   jsonLd/ogType + slot `head`), cabecera, pie, y monta las islas globales (carrito,
   pieza a medida, WhatsApp).
 - `src/components/` — `.astro` para lo estático (Header, Footer, secciones del inicio) y
-  `.tsx` para las **islas**: `catalogo/` (filtros + tarjeta), `ficha/` (galería, opciones,
+  `.tsx` para las **islas**: `catalogo/` (catálogo con buscador + tarjetas), `ficha/` (galería, opciones,
   personalización), `carrito/` (cajón + checkout + pieza a medida), `inicio/` (hero
   estático + flash sale). `components/ui/` son los primitivos de shadcn.
 - `src/lib/` — **lógica pura con tests** (vitest): `precio`, `producto` (`adapt` + tipos),
@@ -85,8 +92,8 @@ saltar a otro.
     suyos y el pie de las 1.002 fichas podía salir distinto del resto si el dueño editaba
     una categoría a mitad del build. Por eso `fetchProducto` (uno por uno) se borró: era
     el camino para reintroducir el N+1.
-  - `paginacion.ts` — `POR_PAGINA` (24), `listadosDe`, `rutaDeCategoria`/`rutaDePagina`,
-    `indiceDeCategoria`. `producto.ts` — `rutaFicha(slug)` (con barra final: es la URL
+  - `paginacion.ts` — `POR_PAGINA` (24), `listadosDe`, `listadoGeneral`,
+    `rutaDeCategoria`/`rutaDePagina` (`cat` null = el general), `indiceDeCategoria`. `producto.ts` — `rutaFicha(slug)` (con barra final: es la URL
     servida, la del sitemap y la canónica; todo enlace a una ficha sale de ahí),
     `lineaDeTarjeta`, y **`textoDeEntrega`/`textoDeMinimo`**: los textos «Listo en N» y
     «Mínimo N». ⚠️ Esos dos los pintan la tarjeta del catálogo **y** los hechos de la
@@ -94,14 +101,16 @@ saltar a otro.
     cambiar el probado dejaba todas las tarjetas diciendo lo viejo con la suite en verde.
     Hay **una** definición: si hace falta un tercer consumidor, sale de ahí.
   - `portada.ts` — qué entra en la franja «Destacados»: `destacadosDe` (primero los que
-    tienen insignia, después el resto; sin `sort`) + los dos topes, `TOPE_DESTACADOS` (4,
-    la portada: una fila) y `TOPE_DESTACADOS_TIENDA` (8, el índice de `/tienda/`: dos
-    filas). ⚠️ **Las dos pantallas usan `destacadosDe`**; lo único que cambia es el tope.
-    Una de las dos con `slice` hacía que la insignia del panel sirviera en una y no en la
-    otra, con el mismo rótulo «Destacados» en pantalla.
+    tienen insignia, después el resto; sin `sort`) + `TOPE_DESTACADOS` (8, la portada).
+    ⚠️ **`destacadosDe` es también el orden «Destacados» del catálogo** (`ordenar` en
+    `catalogo.ts`, sin tope; por eso es genérica). Una sola definición: con un `slice` en
+    un lado, la insignia del panel servía en una pantalla y no en la otra, con el mismo
+    rótulo. `TOPE_DESTACADOS_TIENDA` se borró el 2026-11-26 con la franja de `/tienda/`.
   - `indice-busqueda.ts` — el buscador (`components/catalogo/Buscador.tsx`, en el
     inicio): pide `/indice-busqueda.json` la primera vez que se enfoca el campo y filtra
-    en el navegador. Si el JS falla, el campo no hace nada y el resto anda.
+    en el navegador. Si el JS falla, el campo no hace nada y el resto anda. `normalizar`
+    y `palabrasDe` las REUSA el buscador del catálogo: la misma consulta parte en las
+    mismas palabras en los dos lados.
 - `src/styles/global.css` — Tailwind 4 **CSS-first** (`@theme inline`) + utilidades
   propias portadas, en `@layer components`. `src/lib/tokens.css` = paleta de marca →
   tokens de shadcn.
@@ -242,9 +251,9 @@ inicial *y* en cada navegación.
   ⚠️ No resuelve el anidamiento `&:hover`: hoy `global.css` no lo usa, y si se empieza a
   usar hay que arreglar el test (daría un falso rojo).
 - **`entrada-grid` es la marca de «primera grilla»** y se pone **solo ahí**: en la grilla
-  estática del listado (la del HTML del build) y en la primera de `/tienda/`. **No** la
-  llevan la grilla filtrada de la isla —que se remonta al limpiar filtros y repetiría la
-  entrada— ni la franja «Destacados». Una clase explícita es lo que permite que «la
+  estática del listado (la del HTML del build; `/tienda/` es un listado más desde el
+  2026-11-26). **No** la llevan la grilla de resultados de la isla —que se remonta al
+  limpiar la búsqueda y repetiría la entrada— ni la franja «Destacados». Una clase explícita es lo que permite que «la
   primera grilla entra» no signifique «toda grilla entra».
 - ⚠️ **`.shop-head .container > *` abarca cualquier hijo FUTURO** del encabezado de
   categoría (del 4.º en adelante, a 180 ms): agregar un elemento ahí le suma la entrada
@@ -498,8 +507,8 @@ Local: `PUBLIC_API_URL=http://localhost:3001/api pnpm build`.
 ⚠️ **Pero eso ya no es toda la historia.** Desde el 2026-11-08 las islas vuelven a
 preguntarle a la API **al montar** y reemplazan lo que cambió: prender o apagar un
 producto, corregir un precio o cargar un banner **se ve sin reconstruir el sitio**. Lo
-hace `useEnVivo` (`lib/vivo.ts`), y lo usan el catálogo de categoría, la ficha, los
-destacados y las categorías del inicio y de `/tienda/`, y los tres tipos de banner.
+hace `useEnVivo` (`lib/vivo.ts`), y lo usan el catálogo (general y de categoría), la
+ficha, los destacados y las categorías del inicio, y los tres tipos de banner.
 
 **Por qué así y no una SPA** (decisión del dueño, con las dos opciones medidas): el
 primer pintado ya trae productos, así que Google y la previsualización de WhatsApp los
@@ -952,34 +961,63 @@ La **pieza a medida** (`PiezaAMedida`) intercepta los enlaces `[data-bl="cotizar
 delegación con `preventDefault`; si el JS falla, el enlace a WhatsApp (que pone
 `WhatsappCotizar`) sigue andando.
 
-## Filtros del catálogo
-Viven en `Catalogo.tsx` (isla de cada listado), en la **barra lateral** (decisión del
-dueño): **Color = chips** multi-selección, **Precio = slider (tope)**, **Orden = select**.
-⚠️ **Ya NO hay filtro de Categoría ni de Material**: la categoría es la propia página
-(`/tienda/<cat>/`), y el material se quitó con ella. Si alguien ve `?cat&mat` en un
-comentario viejo, está desactualizado. La URL compartible es **`?col&max&sort&p`**
-(`p` = página del lado del cliente; la 1 no se escribe) y se restaura al recargar.
+## Catálogo: buscador, chips y orden ARRIBA (2026-11-26)
 
-**El panel de filtros no siempre se dibuja**: hace falta un mínimo de productos en la
-categoría (`MINIMO_PARA_FILTRAR` = 6, borde inclusivo, en `catalogo.ts`), medido sobre el
-índice de TODA la categoría y nunca sobre la página de 24 (`valeLaPenaFiltrar`). Por
-debajo de eso, el visitante abarca la categoría de un vistazo y el panel solo agrega
-ruido. ⚠️ 6 **no** es «una fila»: `.shop-grid` son 3 columnas en escritorio, 2 a ≤900px y
-1 a ≤560px — son dos filas anchas, y hasta seis en un teléfono.
+**Decisiones del dueño (no reabrir):**
+- **`/tienda/` es el catálogo GENERAL**: todos los productos visibles (también los sin
+  categoría), paginado de a 24 (`/tienda/pagina/<n>/`). Antes era un índice de
+  categorías + 8 destacados y no listaba productos.
+- **`/tienda/<cat>/` sigue existiendo** y es la MISMA pantalla con esa categoría ya
+  elegida, con su `<title>`, descripción, canónica, banner y migas propios: los enlaces
+  compartidos no se rompen. En una raíz ya no está «← Todas las categorías» (lo hace el
+  chip «Todas»); en una subcategoría se conserva «← madre».
+- **Controles, todos arriba y sin columna lateral**: (1) buscador por nombre, (2) chips
+  «Todas · raíz 1 · raíz 2…», (3) orden **Destacados** (por defecto) · **Precio menor** ·
+  **Precio mayor**. En escritorio en una fila; en ≤900px apilados.
+- **Se ELIMINARON** el filtro de color, el de precio máximo, la columna lateral, el botón
+  «Filtros» y el mínimo de productos para mostrar los controles (`MINIMO_PARA_FILTRAR`).
+  Si un comentario viejo habla de `?col&max&sort`, `Filtros.tsx` o `valeLaPenaFiltrar`,
+  está superado.
 
-**Sin filtro activo** se muestra la página estática de 24 (HTML del build, SEO). **Con un
-filtro u orden** la isla trabaja sobre el **índice liviano** de TODA la categoría
-(`EntradaIndice`) y pinta `TarjetaIndice`. ⚠️ Ese índice viaja entero a la isla, así que
-cada campo que se le agregue se multiplica por el tamaño de la categoría: lleva lo mínimo
-(nombre, precio, foto, colores, tramos, `badge`, `nuevo`, `compareAt`) y **tiene prohibido**
-`desc`, `description`, `specs`, `optionGroups`, `images` y `summary` — su test exige las
-claves exactas. `badge`, `nuevo` y `compareAt` están para que ordenar por precio no le quite
-a la tarjeta su insignia ni su tachado de oferta.
+**Cómo está hecho** (`components/catalogo/Catalogo.tsx` + `lib/catalogo.ts`):
+- **Buscador**: minúsculas y sin tildes en los dos lados (`normalizar`), y exige TODAS
+  las palabras en el NOMBRE, partidas igual que el buscador de la portada (`palabrasDe`,
+  sin relleno: «soporte de celular» no exige el «de»). Se aplica mientras se escribe.
+- **Chips = ENLACES** (`<a href>` a `/tienda/` y `/tienda/<raíz>/`), no estado: Google y
+  el visitante sin JS los siguen. `aria-current="page"` en el activo; en una subcategoría
+  es el de su madre; en `/tienda/sin-categoria/` no hay ninguno. En el cliente el `href`
+  suma `?q` y `?orden` actuales (`hrefConBusqueda`); la página `p` no viaja.
+- **Orden**: `destacados` = `destacadosDe` (portada) sin tope; los de precio, estables.
+  ⚠️ **La página ESTÁTICA del build también sale en orden «Destacados»**
+  (`vistaDeListado`, que usan el build y el refresco en vivo): si saliera en el orden de
+  la API, el mismo rótulo diría una cosa sin buscar y otra al escribir. Consecuencia: en
+  todo listado los productos con insignia van primero.
+- **URL `?q&orden&p`**: lo por defecto no se escribe (`q` vacía, `destacados`, `p=1`); un
+  `orden` desconocido y los parámetros viejos se ignoran. Las reglas de siempre siguen:
+  no sincronizar antes de restaurar (`listo`), sincronizar también sin resultados, y
+  `replaceState(window.history.state, …)`.
+
+**Sin búsqueda y con el orden por defecto** se muestra la página estática de 24 (HTML del
+build, SEO). **Con búsqueda u otro orden** la isla trabaja sobre el **índice liviano** de
+TODO el listado actual (`EntradaIndice`) y pinta `TarjetaIndice` con paginado en el
+cliente. ⚠️ Ese índice viaja entero a la isla —y el del general lleva TODOS los
+productos—, así que cada campo se multiplica: lleva lo mínimo (nombre, precio, foto,
+tramos, `badge`, `nuevo`, `compareAt`, `desde`) y **tiene prohibido** `desc`,
+`description`, `specs`, `optionGroups`, `images`, `summary` y (desde el 2026-11-26, con el
+filtro de color, su único lector) `colors` — su test exige las claves exactas. `badge`,
+`nuevo` y `compareAt` están para que ordenar no le quite a la tarjeta su insignia ni su
+tachado; `badge` además ordena «Destacados».
+
+Tests: `lib/catalogo.spec.ts` (función pura), `lib/paginacion.spec.ts` (listado general,
+rutas y el choque con `pagina`) y `components/catalogo/Catalogo.spec.tsx` (pantalla, 12).
+Mutaciones medidas en rojo el 2026-11-26: búsqueda sin normalizar tildes (4 tests),
+`replaceState` con `null` (2: el guardián y el de pantalla), quitar el `onChange` del campo
+(4 de pantalla), y la página estática fuera de orden «Destacados» (3).
 
 ⚠️ **Las DOS tarjetas tienen que dibujar lo mismo, y es fácil que no lo hagan.**
-`TarjetaProducto` (paginado estático) y `TarjetaIndice` (filtrado) son dos componentes con
-el mismo aspecto, así que una insignia agregada a una no aparece en la otra y **nadie se
-entera**: el visitante solo ve la segunda después de tocar un filtro. Pasó el 2026-11-08
+`TarjetaProducto` (paginado estático) y `TarjetaIndice` (búsqueda u orden) son dos
+componentes con el mismo aspecto, así que una insignia agregada a una no aparece en la otra
+y **nadie se entera**: el visitante solo ve la segunda después de buscar u ordenar. Pasó el 2026-11-08
 con «Nuevo» — `TarjetaIndice` leía `e.nuevo` y el índice no lo llevaba, así que valía
 `undefined`. **Todo test de insignia cubre las dos** (`insignias.spec.tsx`), porque cubrir
 una sola fue exactamente lo que dejó pasar esto.
