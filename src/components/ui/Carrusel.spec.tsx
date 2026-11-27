@@ -42,6 +42,41 @@ function conRafInstantaneo(fn: () => void) {
   }
 }
 
+/**
+ * rAF que ENCOLA los cuadros en vez de correrlos, para poder cortar una animación a mitad.
+ * `terminar()` corre lo encolado con un instante muy posterior (la animación termina);
+ * `cancelados` registra los ids que el componente canceló.
+ */
+function conCuadrosEncolados(
+  fn: (h: { terminar: () => void; cola: Map<number, FrameRequestCallback>; cancelados: number[] }) => void,
+) {
+  const rafReal = globalThis.requestAnimationFrame;
+  const cancelReal = globalThis.cancelAnimationFrame;
+  const cola = new Map<number, FrameRequestCallback>();
+  const cancelados: number[] = [];
+  let id = 0;
+  globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    cola.set(++id, cb);
+    return id;
+  }) as typeof requestAnimationFrame;
+  globalThis.cancelAnimationFrame = ((n: number) => {
+    cancelados.push(n);
+    cola.delete(n);
+  }) as typeof cancelAnimationFrame;
+  const terminar = () => {
+    for (const [n, cb] of [...cola]) {
+      cola.delete(n);
+      cb(performance.now() + 10_000);
+    }
+  };
+  try {
+    fn({ terminar, cola, cancelados });
+  } finally {
+    globalThis.requestAnimationFrame = rafReal;
+    globalThis.cancelAnimationFrame = cancelReal;
+  }
+}
+
 /** Da a las tarjetas el ancho que jsdom no calcula y a la pista su hueco (`null` = ilegible). */
 function tarjetasDe(el: HTMLElement, ancho: number, hueco: number | null) {
   for (const hijo of Array.from(el.children)) {
@@ -182,22 +217,10 @@ describe('Carrusel', () => {
   });
 
   it('dos clics seguidos NO dejan el scroll-snap apagado para siempre', () => {
-    // Con un clic por tarjeta se encadenan clics. El segundo, en medio de la animación
-    // del primero, leía el snap YA apagado y lo «devolvía» apagado: medido en Chrome el
-    // 2026-11-26, la pista quedaba en `scroll-snap-type: none` y dejaba de encajar.
-    // Este rAF ENCOLA los cuadros (no los corre) para poder cortar la animación a mitad.
-    const rafReal = globalThis.requestAnimationFrame;
-    const cancelReal = globalThis.cancelAnimationFrame;
-    const cola = new Map<number, FrameRequestCallback>();
-    let id = 0;
-    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
-      cola.set(++id, cb);
-      return id;
-    }) as typeof requestAnimationFrame;
-    globalThis.cancelAnimationFrame = ((n: number) => {
-      cola.delete(n);
-    }) as typeof cancelAnimationFrame;
-    try {
+    // El segundo clic, en medio de la animación del primero, leía el snap YA apagado y lo
+    // «devolvía» apagado: medido en Chrome el 2026-11-26, la pista quedaba en
+    // `scroll-snap-type: none` y dejaba de encajar.
+    conCuadrosEncolados(({ terminar, cola }) => {
       render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
       const el = pista();
       tarjetasDe(el, 200, 16);
@@ -207,18 +230,69 @@ describe('Carrusel', () => {
       fireEvent.click(der()); // arranca y queda a mitad (su cuadro está en la cola)
       expect(el.style.scrollSnapType).toBe('none');
       fireEvent.click(der()); // el segundo corta al primero
+      terminar();
 
-      // Se corre lo que quedó en la cola con un instante muy posterior: termina.
-      for (const [n, cb] of [...cola]) {
-        cola.delete(n);
-        cb(performance.now() + 10_000);
-      }
       expect(cola.size).toBe(0);
       expect(el.style.scrollSnapType).toBe('x mandatory');
-    } finally {
-      globalThis.requestAnimationFrame = rafReal;
-      globalThis.cancelAnimationFrame = cancelReal;
-    }
+    });
+  });
+
+  it('dos clics RÁPIDOS a «Siguiente» avanzan DOS tarjetas', () => {
+    // Con la animación en vuelo el `scrollLeft` todavía está antes del destino: calcular
+    // desde ahí daba el MISMO destino y el segundo clic no hacía nada. Se calcula desde el
+    // destino pendiente. (`scrollLeft` queda en 0 entre clics: los cuadros no corrieron.)
+    conCuadrosEncolados(({ terminar }) => {
+      render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
+      const el = pista();
+      tarjetasDe(el, 200, 16);
+      medidas(el, { scrollLeft: 0, clientWidth: 400, scrollWidth: 1200 });
+
+      fireEvent.click(der());
+      fireEvent.click(der());
+      terminar();
+      expect(Math.round(el.scrollLeft)).toBe(432);
+
+      // Terminada la animación, el pendiente se limpia: un clic nuevo parte del lugar real.
+      fireEvent.click(der());
+      terminar();
+      expect(Math.round(el.scrollLeft)).toBe(648);
+    });
+  });
+
+  it('«Siguiente» y enseguida «Anterior» vuelve al principio', () => {
+    conCuadrosEncolados(({ terminar }) => {
+      render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
+      const el = pista();
+      tarjetasDe(el, 200, 16);
+      medidas(el, { scrollLeft: 0, clientWidth: 400, scrollWidth: 1200 });
+
+      fireEvent.click(der()); // pendiente: 216
+      // La animación ya movió algo la pista: el evento `scroll` enciende «Anterior» (en 0
+      // está `disabled` y el clic no llegaría).
+      medidas(el, { scrollLeft: 100, clientWidth: 400, scrollWidth: 1200 });
+      expect(izq().disabled).toBe(false);
+      fireEvent.click(izq()); // un paso a la izquierda DESDE el pendiente (216)
+      terminar();
+      expect(Math.round(el.scrollLeft)).toBe(0);
+    });
+  });
+
+  it('desmontar con una animación en curso cancela el cuadro pendiente', () => {
+    // La navegación del router desmonta la isla: un cuadro vivo escribiría en una pista
+    // que ya no está y haría `setState` sobre un componente desmontado.
+    conCuadrosEncolados(({ cola, cancelados }) => {
+      const { unmount } = render(<Carrusel etiqueta="Navidad">{tarjetas}</Carrusel>);
+      const el = pista();
+      tarjetasDe(el, 200, 16);
+      medidas(el, { scrollLeft: 0, clientWidth: 400, scrollWidth: 1200 });
+
+      fireEvent.click(der());
+      const [pendiente] = [...cola.keys()];
+      expect(pendiente).toBeDefined();
+      unmount();
+      expect(cancelados).toContain(pendiente);
+      expect(cola.size).toBe(0);
+    });
   });
 
   it('las flechas son íconos ocultos al lector: el nombre lo da el aria-label', () => {

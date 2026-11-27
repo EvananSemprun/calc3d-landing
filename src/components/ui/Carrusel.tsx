@@ -41,15 +41,18 @@ const TOLERANCIA = 0.01;
  * fraccionarios un `scrollLeft` «alineado» vale 215,6 y no 216, y sin ella «Siguiente»
  * movería 0,4 px. Acotado a `[0, scrollWidth - clientWidth]`. Devuelve `null` si no hay
  * tarjetas o no miden nada (no hay a dónde ir).
+ *
+ * `desde` es el `scrollLeft` actual, salvo con una animación en vuelo: ahí es el DESTINO
+ * pendiente (ver `destinoPendiente` en el componente).
  */
-function destinoDeUnaTarjeta(el: HTMLElement, signo: 1 | -1): number | null {
+function destinoDeUnaTarjeta(el: HTMLElement, signo: 1 | -1, desde: number): number | null {
   const primera = el.firstElementChild;
   if (!primera) return null;
   const estilo = getComputedStyle(el);
   const hueco = parseFloat(estilo.columnGap || estilo.gap);
   const paso = primera.getBoundingClientRect().width + (Number.isNaN(hueco) ? 0 : hueco);
   if (!(paso > 0)) return null;
-  const posicion = el.scrollLeft / paso;
+  const posicion = desde / paso;
   const tarjeta =
     signo === 1
       ? Math.floor(posicion + TOLERANCIA) + 1
@@ -68,13 +71,28 @@ export default function Carrusel({ children, etiqueta }: Props) {
   // deslizar la fila abre un producto que nadie quiso abrir.
   const arrastro = useRef(false);
   // El cuadro pendiente de la animación y el `scroll-snap` que había ANTES de que
-  // empezara (`null` = no hay animación en curso). ⚠️ Con un clic por tarjeta se
-  // encadenan clics: si el segundo leyera el snap ya apagado por el primero, lo
+  // empezara (`null` = no hay animación en curso). ⚠️ Con un clic por tarjeta es común
+  // volver a hacer clic con la animación en vuelo: si ese clic leyera el snap ya apagado, lo
   // «devolvería» apagado para siempre (medido el 2026-11-26: la pista quedaba en
   // `scroll-snap-type: none`). Por eso un clic nuevo cancela el cuadro anterior y conserva
   // el snap original.
   const cuadroPendiente = useRef<number | null>(null);
   const snapOriginal = useRef<string | null>(null);
+  // Adónde va la animación en vuelo (`null` = ninguna). ⚠️ Un segundo clic mientras la
+  // primera anima NO puede calcular desde el `scrollLeft` intermedio: todavía está antes del
+  // destino, así que el borde «siguiente» es el MISMO destino y dos clics rápidos avanzaban
+  // una sola tarjeta. Se calcula un paso más allá del pendiente, en la dirección pedida.
+  const destinoPendiente = useRef<number | null>(null);
+
+  // Si el componente se desmonta (navegación del router) con una animación en vuelo, el
+  // cuadro pendiente escribiría en una pista que ya no está y llamaría a `medir()` →
+  // `setState` sobre un componente desmontado.
+  useEffect(
+    () => () => {
+      if (cuadroPendiente.current !== null) cancelAnimationFrame(cuadroPendiente.current);
+    },
+    [],
+  );
 
   const medir = useCallback(() => {
     const el = pista.current;
@@ -129,7 +147,7 @@ export default function Carrusel({ children, etiqueta }: Props) {
     const el = pista.current;
     if (!el) return;
     const desde = el.scrollLeft;
-    const hasta = destinoDeUnaTarjeta(el, signo);
+    const hasta = destinoDeUnaTarjeta(el, signo, destinoPendiente.current ?? desde);
     if (hasta === null) return;
 
     if (cuadroPendiente.current !== null) cancelAnimationFrame(cuadroPendiente.current);
@@ -141,6 +159,7 @@ export default function Carrusel({ children, etiqueta }: Props) {
     };
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      destinoPendiente.current = null;
       devolverSnap();
       el.scrollLeft = hasta;
       medir();
@@ -159,6 +178,7 @@ export default function Carrusel({ children, etiqueta }: Props) {
         cuadroPendiente.current = requestAnimationFrame(cuadro);
       } else {
         cuadroPendiente.current = null;
+        destinoPendiente.current = null;
         devolverSnap();
         // ⚠️ **Se vuelve a medir A MANO al terminar, sin esperar el evento `scroll`.**
         // Ese evento se despacha alineado con los cuadros, así que en un navegador con
@@ -169,6 +189,7 @@ export default function Carrusel({ children, etiqueta }: Props) {
         medir();
       }
     };
+    destinoPendiente.current = hasta;
     cuadroPendiente.current = requestAnimationFrame(cuadro);
   };
 

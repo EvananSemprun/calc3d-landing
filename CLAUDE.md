@@ -751,9 +751,18 @@ mouse y sin barra. **Sin librería**: es `overflow-x` + snap + unas pocas línea
 - ⚠️ **Dos clics seguidos dejaban el `scroll-snap` apagado PARA SIEMPRE** (medido el
   2026-11-26): el segundo leía el snap que el primero ya había puesto en `none` y lo
   «devolvía» así. Ahora un clic nuevo cancela el cuadro pendiente y el snap original se
-  guarda una sola vez (`snapOriginal`). Con un clic por tarjeta los clics se encadenan, así
-  que esto dejó de ser un caso raro.
-- Tests: `ui/Carrusel.spec.tsx` (15). ⚠️ Los del destino le pasan un `requestAnimationFrame`
+  guarda una sola vez (`snapOriginal`). Con un clic por tarjeta es común hacer clic otra vez
+  antes de que termine la animación, así que esto dejó de ser un caso raro.
+- **Dos clics rápidos avanzan DOS tarjetas.** Con la animación en vuelo, `scrollLeft` está
+  todavía antes del destino, así que el borde «siguiente» calculado desde ahí era el MISMO
+  destino y el segundo clic no hacía nada. El componente guarda el destino pendiente
+  (`destinoPendiente`) y, si hay una animación en curso, el clic siguiente calcula un paso
+  desde ESE destino en la dirección pedida (Siguiente + Anterior vuelve al punto de
+  partida). Al terminar la animación se limpia.
+- Al **desmontar** (navegación del router) se cancela el `requestAnimationFrame` pendiente:
+  si no, el cuadro escribiría en una pista que ya no existe y haría `setState` sobre un
+  componente desmontado.
+- Tests: `ui/Carrusel.spec.tsx` (18). ⚠️ Los del destino le pasan un `requestAnimationFrame`
   que responde con un instante muy posterior: así miden el DESTINO —y su recorte en los dos
   extremos— sin depender de cuadros. El ancho de tarjeta se le inyecta con un
   `getBoundingClientRect` a mano (jsdom da 0, y con paso 0 la flecha no mueve nada).
