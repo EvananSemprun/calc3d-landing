@@ -7,14 +7,14 @@ import { describe, expect, it } from 'vitest';
  * (2026-11-07).
  *
  * ⚠️ **Es el Critical de la Tarea 3, y se arregló sin red.** `Catalogo.tsx` hacía
- * `window.history.replaceState(null, '', nueva)` para reflejar los filtros en la URL. En
+ * `window.history.replaceState(null, '', nueva)` para reflejar los filtros (hoy: búsqueda y orden) en la URL. En
  * esa entrada de historia vive el estado del router de `astro:transitions`
  * (`{index, scrollX, scrollY}`), y su `onPopState` arranca con
  * `if (ev.state === null) return`: pisarlo con `null` deja la entrada **muda**, así que
  * el botón ATRÁS cambia la barra de direcciones y **NO cambia la pantalla**.
  *
  * Y es invisible: compila, el build sale verde y la URL se sigue actualizando bien. Lo
- * único que se rompe es ATRÁS, que nadie prueba al escribir un filtro.
+ * único que se rompe es ATRÁS, que nadie prueba al escribir una búsqueda.
  *
  * ⚠️ **PROHIBIR SOLO `null` NO ALCANZA, y las otras formas rompen PEOR.** Medido:
  *  - `replaceState(undefined, …)` deja `history.state` en `undefined`. El

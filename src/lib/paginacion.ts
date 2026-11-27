@@ -136,7 +136,7 @@ export function listadosDe(categorias: readonly Categoria[], productos: readonly
     if (categorias.some((c) => c.slug === slug)) {
       throw new Error(
         `Hay una categoría con el enlace "${slug}", que la tienda reserva para ${para}. ` +
-          `Cambiale el enlace a esa categoría en el panel y volvé a construir.`,
+          `Cámbiale el enlace a esa categoría en el panel y vuelve a construir.`,
       );
     }
   }
@@ -289,7 +289,7 @@ export function ventanaDePaginas(actual: number, total: number): (number | null)
   return salida;
 }
 
-/** Página del lado del cliente (con un filtro activo), desde `?p=`. Inválida → 1. */
+/** Página del lado del cliente (con una búsqueda u otro orden), desde `?p=`. Inválida → 1. */
 export function paginaDesdeUrl(search: string): number {
   const n = Number(new URLSearchParams(search).get('p'));
   return Number.isInteger(n) && n > 1 ? n : 1;

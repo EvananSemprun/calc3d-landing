@@ -10,10 +10,11 @@ import { normalizar, reglas, sinComentarios } from './test/css';
  * (`animation-duration`, `transition-duration`) y retardos. Un `transform` de `:hover` no
  * es una duración: con `reduce` el estado se aplica **entero y de un frame**, o sea el
  * «salto sin interpolación» que es justamente lo que se decidió evitar — los 4px de la
- * tarjeta y el 10% del selector de color existen PARA sentirse suaves.
+ * tarjeta y el 10% del viejo selector de color existían PARA sentirse suaves.
  *
  * Esto se arregló tres veces a mano (`.product`, `.product-photo`, y después
- * `.color-pick` y `.btn-wa`, que se habían quedado afuera). Tres excepciones escritas a
+ * `.color-pick` —el selector de color, borrado el 2026-11-26— y `.btn-wa`, que se habían
+ * quedado afuera). Tres excepciones escritas a
  * mano no son una política: el cuarto `:hover` que mueva nace descubierto y nadie se
  * enteraría, porque **no falla nada** — compila, el build sale verde y lo único que pasa
  * es que quien pidió menos movimiento recibe un salto.
@@ -144,7 +145,7 @@ describe('política: un :hover que mueve se anula con prefers-reduced-motion', (
 
   it('los :hover que mueven viven dentro de @media (hover: hover)', () => {
     // Hermano del anterior y del mismo defecto: en un teléfono, un :hover que desplaza
-    // queda PEGADO tras tocar. Es el caso que se escapó en `.color-pick` y `.btn-wa`.
+    // queda PEGADO tras tocar. Es el caso que se escapó en `.btn-wa` (y en el viejo `.color-pick`).
     const conPuntero = bloquesBalanceados(
       fueraDeLaGuardia,
       /@media[^{]*\(\s*hover\s*:\s*hover\s*\)[^{]*\{/,

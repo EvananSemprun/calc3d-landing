@@ -104,9 +104,9 @@ describe('las insignias no dependen de lo que tengan detrás', () => {
 
 /**
  * Las DOS tarjetas dibujan las mismas insignias, y hasta el 2026-11-08 solo se probaba
- * una. La del índice —la que se ve al filtrar u ordenar— leía `e.nuevo`, un campo que el
- * índice nunca llevó: la insignia automática desaparecía en cuanto el visitante tocaba
- * un filtro, con la suite entera en verde y sin un error en consola.
+ * una. La del índice —la que se ve al buscar u ordenar (hasta el 2026-11-26, al filtrar)—
+ * leía `e.nuevo`, un campo que el índice nunca llevó: la insignia automática desaparecía
+ * en cuanto el visitante tocaba un filtro, con la suite entera en verde y sin un error.
  */
 describe('la tarjeta del índice dibuja las mismas insignias que la del paginado', () => {
   const entrada = (extra: Partial<EntradaIndice> = {}): EntradaIndice => ({
@@ -124,7 +124,7 @@ describe('la tarjeta del índice dibuja las mismas insignias que la del paginado
     ...extra,
   });
 
-  it('«Nuevo» sobrevive al filtrado', () => {
+  it('«Nuevo» sobrevive a la búsqueda y al orden', () => {
     render(<TarjetaIndice entrada={entrada({ nuevo: true })} tasa={null} />);
     expect(screen.getByText('Nuevo').className).toContain(INSIGNIA_NUEVO.split(' ')[0]);
   });

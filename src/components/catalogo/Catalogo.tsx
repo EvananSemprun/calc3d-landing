@@ -46,6 +46,7 @@ import {
   paginaDesdeUrl,
   raicesConProductos,
   rutaDeCategoria,
+  rutaDePagina,
   RUTA_GENERAL,
   totalDePaginas,
   type EntradaIndice,
@@ -95,7 +96,7 @@ interface Props {
 
 // El select de la marca: caja oscura redondeada, lista navy con el elegido en amarillo.
 const DISPARADOR =
-  'shop-orden h-11 w-full rounded-xl border-border bg-ink-900/60 px-3.5 data-[size=default]:h-11 dark:bg-ink-900/60';
+  'h-11 w-full rounded-xl border-border bg-ink-900/60 px-3.5 data-[size=default]:h-11 dark:bg-ink-900/60';
 const LISTA = 'z-[200] rounded-xl border-border bg-ink-700';
 const ITEM = 'rounded-lg focus:bg-ink-600 data-[state=checked]:font-semibold data-[state=checked]:text-primary';
 
@@ -191,9 +192,17 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
   const etiquetaOrden = ORDENES.find((o) => o.valor === estado.orden)?.etiqueta ?? ORDENES[0].etiqueta;
   // En una subcategoría el chip activo es su madre (`cat`). En «Sin categoría» no hay
   // chip propio (no es una categoría del negocio), así que no se marca ninguno.
+  // ⚠️ `aria-current="page"` solo cuando el chip lleva a ESTA misma página (la 1 de la
+  // categoría raíz o del general). En `/…/pagina/2/` o en una subcategoría el chip apunta a
+  // otra URL: ahí es `"true"` («el actual del conjunto»), no «esta página».
+  const marca = pagina === 1 && sub === null ? 'page' : 'true';
   const chips = [{ ruta: RUTA_GENERAL, nombre: 'Todas', activo: cat === null }].concat(
     vivo.raices.map((r) => ({ ruta: rutaDeCategoria(r.slug), nombre: r.nombre, activo: r.slug === cat })),
   );
+  // El refresco puede dejar la página estática sin nada: el listado quedó vacío, o esta
+  // página N ya no existe porque el catálogo se achicó. Una grilla vacía muda no dice nada.
+  const sinProductos = vivo.indice.length === 0;
+  const paginaQueNoExiste = !sinProductos && vivo.productos.length === 0;
 
   return (
     <div className="container">
@@ -217,7 +226,7 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
               key={c.ruta}
               className="chip"
               href={hrefConBusqueda(c.ruta, estado)}
-              aria-current={c.activo ? 'page' : undefined}
+              aria-current={c.activo ? marca : undefined}
             >
               {c.nombre}
             </a>
@@ -244,7 +253,19 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
         {total} producto{total === 1 ? '' : 's'}
       </p>
 
-      {!activo ? (
+      {!activo && sinProductos ? (
+        <div className="shop-state" id="shopGrid">
+          <strong>Todavía no hay productos publicados.</strong>
+          <p className="dim">Estamos preparando el catálogo. Mientras tanto, escríbenos y cotizamos tu pieza.</p>
+        </div>
+      ) : !activo && paginaQueNoExiste ? (
+        <div className="shop-state" id="shopGrid">
+          <strong>Esta página del catálogo ya no existe.</strong>
+          <Button asChild className="mt-3.5 h-10 px-[18px]">
+            <a href={rutaDePagina(cat, sub, 1)}>Ir a la página 1</a>
+          </Button>
+        </div>
+      ) : !activo ? (
         <>
           <div
             ref={marcarSalida}

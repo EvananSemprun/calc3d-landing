@@ -51,7 +51,7 @@ export default function TarjetaProducto({
   // El refresco en vivo cruza el dato que el dueño corrigió desde el panel, en vez de
   // reemplazarlo de golpe. Son los tres textos que cambian de valor sin mover la
   // tarjeta; un producto que aparece o desaparece vale SECO (ver `ui/Cruce.tsx`).
-  // ⚠️ `TarjetaIndice` —la del filtrado— tiene que cruzar LO MISMO. Son dos componentes
+  // ⚠️ `TarjetaIndice` —la de los resultados de búsqueda u orden— tiene que cruzar LO MISMO. Son dos componentes
   // con el mismo aspecto y este repo ya dejó pasar dos veces lo que se cubrió en uno
   // solo (la insignia «Nuevo», la moneda «USD»). Lo exige `ui/Cruce.spec.tsx`.
   const cruceEquivalente = useCruce(equivalente);

@@ -61,13 +61,21 @@ saltar a otro.
     tienen la misma forma**: Astro le da prioridad al segmento estático `pagina`, así que
     una categoría con slug `pagina` quedaría tapada sin avisar. Por eso `listadosDe`
     **rompe el build** si existe una (`SLUG_PAGINA`), raíz o hija, igual que con
-    `sin-categoria`.
+    `sin-categoria`. ⚠️ **Y congela el refresco en vivo EN SILENCIO**: la isla del
+    catálogo rederiva con el mismo `listadosDe`, que lanza, así que `useEnVivo` lo toma
+    como una API caída y se queda con lo horneado sin avisar a nadie. O sea: si el dueño
+    crea en el panel una categoría `pagina` o `sin-categoria`, la tienda deja de reflejar
+    cambios hasta el próximo build… y ese build va a FALLAR con el mensaje que dice qué
+    renombrar.
   - **`/tienda/sin-categoria/`**: el listado de los productos sin categoría (o con una
     que ya no existe), para que no queden invisibles. ⚠️ **NO es una categoría**:
     (`Listado.sinCategoria`) queda fuera de `raices` —es decir, del pie de TODAS las
     páginas—, lleva `noindex` (también sus páginas de paginado) y está filtrado del
     sitemap en `astro.config.mjs`. Sus productos se ven en el catálogo general
-    (`/tienda/` los incluye) y no tiene chip. Antes un solo producto sin asignar ponía un enlace
+    (`/tienda/` los incluye) y no tiene chip. ⚠️ **Desde el 2026-11-26 ninguna página de la
+    tienda enlaza a `/tienda/sin-categoria/`** (el índice de `/tienda/` que lo listaba se
+    reemplazó por el general): la ruta sigue existiendo para quien tenga el link, pero se
+    llega a esos productos por el catálogo general. Antes un solo producto sin asignar ponía un enlace
     "Sin categoría" en el pie del sitio entero. Una categoría real con ese slug
     **rompe el build** a propósito.
 - `src/layouts/Base.astro` — `<head>` parametrizable (title/description/canonical/OG/
@@ -152,7 +160,7 @@ inicial *y* en cada navegación.
   router (`{index, scrollX, scrollY}`) y su `onPopState` arranca con
   `if (ev.state === null) return`: pisarlo deja la entrada muda y **el botón ATRÁS cambia
   la URL sin cambiar la pantalla**. Hay que reusar `window.history.state` (lo hace
-  `Catalogo.tsx`, que refleja los filtros en la URL). ⚠️ **Y prohibir solo `null` no
+  `Catalogo.tsx`, que refleja la búsqueda y el orden en la URL). ⚠️ **Y prohibir solo `null` no
   alcanza: las otras formas rompen PEOR.** Medido: con `undefined`, `history.state` queda
   `undefined`, el `=== null` del router **no corta**, sigue y revienta con
   `TypeError: Cannot read properties of undefined (reading 'index')` — de fallo silencioso
@@ -984,8 +992,10 @@ delegación con `preventDefault`; si el JS falla, el enlace a WhatsApp (que pone
   las palabras en el NOMBRE, partidas igual que el buscador de la portada (`palabrasDe`,
   sin relleno: «soporte de celular» no exige el «de»). Se aplica mientras se escribe.
 - **Chips = ENLACES** (`<a href>` a `/tienda/` y `/tienda/<raíz>/`), no estado: Google y
-  el visitante sin JS los siguen. `aria-current="page"` en el activo; en una subcategoría
-  es el de su madre; en `/tienda/sin-categoria/` no hay ninguno. En el cliente el `href`
+  el visitante sin JS los siguen. El activo lleva `aria-current="page"` solo si el chip
+  lleva a ESTA misma página (la 1 del general o de la raíz); en `/…/pagina/N/` y en una
+  subcategoría (donde el activo es el de su madre) lleva `"true"`, porque apunta a otra URL.
+  Los dos se pintan igual. En `/tienda/sin-categoria/` no hay ninguno. En el cliente el `href`
   suma `?q` y `?orden` actuales (`hrefConBusqueda`); la página `p` no viaja.
 - **Orden**: `destacados` = `destacadosDe` (portada) sin tope; los de precio, estables.
   ⚠️ **La página ESTÁTICA del build también sale en orden «Destacados»**
@@ -1000,7 +1010,15 @@ delegación con `preventDefault`; si el JS falla, el enlace a WhatsApp (que pone
 **Sin búsqueda y con el orden por defecto** se muestra la página estática de 24 (HTML del
 build, SEO). **Con búsqueda u otro orden** la isla trabaja sobre el **índice liviano** de
 TODO el listado actual (`EntradaIndice`) y pinta `TarjetaIndice` con paginado en el
-cliente. ⚠️ Ese índice viaja entero a la isla —y el del general lleva TODOS los
+cliente.
+
+**Estados vacíos de la página estática** (los puede dejar el refresco en vivo): listado
+sin productos (el general en 0 o una categoría que se vació) → «Todavía no hay productos
+publicados.»; una página N que ya no existe porque el catálogo se achicó → «Esta página
+del catálogo ya no existe.» + enlace a la página 1 del listado. La isla se monta también
+con el general vacío: si el refresco trae productos, aparecen sin reconstruir.
+
+⚠️ Ese índice viaja entero a la isla —y el del general lleva TODOS los
 productos—, así que cada campo se multiplica: lleva lo mínimo (nombre, precio, foto,
 tramos, `badge`, `nuevo`, `compareAt`, `desde`) y **tiene prohibido** `desc`,
 `description`, `specs`, `optionGroups`, `images`, `summary` y (desde el 2026-11-26, con el
@@ -1009,10 +1027,13 @@ filtro de color, su único lector) `colors` — su test exige las claves exactas
 tachado; `badge` además ordena «Destacados».
 
 Tests: `lib/catalogo.spec.ts` (función pura), `lib/paginacion.spec.ts` (listado general,
-rutas y el choque con `pagina`) y `components/catalogo/Catalogo.spec.tsx` (pantalla, 12).
-Mutaciones medidas en rojo el 2026-11-26: búsqueda sin normalizar tildes (4 tests),
-`replaceState` con `null` (2: el guardián y el de pantalla), quitar el `onChange` del campo
-(4 de pantalla), y la página estática fuera de orden «Destacados» (3).
+rutas y el choque con `pagina`) y `components/catalogo/Catalogo.spec.tsx` (pantalla, 20,
+incluido el refresco en vivo con la API respondiendo: chips rederivados, general con todo,
+categoría vaciada). Mutaciones medidas en rojo el 2026-11-26: búsqueda sin normalizar
+tildes (4 tests), `replaceState` con `null` (2: el guardián y el de pantalla), quitar el
+`onChange` del campo (4 de pantalla), la página estática fuera de orden «Destacados» (3),
+no rederivar los chips en vivo (1), `aria-current` siempre `"page"` (3) y sin el estado de
+página inexistente (2).
 
 ⚠️ **Las DOS tarjetas tienen que dibujar lo mismo, y es fácil que no lo hagan.**
 `TarjetaProducto` (paginado estático) y `TarjetaIndice` (búsqueda u orden) son dos

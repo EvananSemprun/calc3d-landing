@@ -1,6 +1,6 @@
-// Tarjeta para los resultados filtrados u ordenados: sale del índice de la categoría
-// (nombre, precio, foto y lo que el carrito necesita), que es lo que viaja a la isla de
-// toda la categoría. Sin descripción ni etiquetas, pero CON "Agregar".
+// Tarjeta para los resultados de una búsqueda u otro orden: sale del índice del listado
+// (el general o el de una categoría: nombre, precio, foto y lo que el carrito necesita),
+// que es lo que viaja entero a la isla. Sin descripción ni etiquetas, pero CON "Agregar".
 // Comparte clases con <TarjetaProducto>, la completa del paginado estático.
 import type { TasaApi } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';

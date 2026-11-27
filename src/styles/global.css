@@ -694,7 +694,10 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     transition: color var(--dur-rapida), border-color var(--dur-rapida), background-color var(--dur-rapida);
   }
   .chip:hover { border-color: var(--card-line-strong); color: var(--text); }
-  .chip[aria-current="page"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink-900); }
+  /* `page` en la página 1 de la propia categoría; `true` en su paginado o en una subcategoría
+     (el chip apunta a otra URL, ver `Catalogo.tsx`). Los dos se ven igual. */
+  .chip[aria-current="page"],
+  .chip[aria-current="true"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink-900); }
 
   .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Destacados: cuatro por fila en escritorio y DOS en celular. Con una sola columna,

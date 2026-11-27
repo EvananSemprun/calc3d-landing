@@ -33,8 +33,9 @@ describe('índice de categoría', () => {
   });
 
   it('«Nuevo» viaja en el índice: filtrar u ordenar no se la quita al producto', () => {
-    // El 2026-11-08 `nuevo` quedó fuera del índice y la tarjeta filtrada leía
-    // `e.nuevo` → undefined: la insignia desaparecía al tocar cualquier filtro.
+    // El 2026-11-08 `nuevo` quedó fuera del índice y la tarjeta del índice leía
+    // `e.nuevo` → undefined: la insignia desaparecía al tocar cualquier filtro (hoy:
+    // al buscar u ordenar).
     expect(indiceDeCategoria([prod('recien', { nuevo: true })])[0].nuevo).toBe(true);
     expect(indiceDeCategoria([prod('viejo')])[0].nuevo).toBe(false);
   });
@@ -166,7 +167,7 @@ describe('productos sin categoría', () => {
 
   it('una categoría real con ese slug ROMPE el build, con un mensaje que dice qué hacer', () => {
     const choque = [...cats, { slug: SLUG_SIN_CATEGORIA, nombre: 'Sin categoría', parentSlug: null }];
-    expect(() => listadosDe(choque, [en('a', 'llaveros')])).toThrow(/sin-categoria.*Cambiale el enlace/);
+    expect(() => listadosDe(choque, [en('a', 'llaveros')])).toThrow(/sin-categoria.*Cámbiale el enlace/);
   });
 });
 
@@ -201,7 +202,7 @@ describe('choque con /tienda/pagina/<n>/', () => {
 
   it('una categoría RAÍZ con slug `pagina` ROMPE el build, con un mensaje que dice qué hacer', () => {
     const cats = [{ slug: SLUG_PAGINA, nombre: 'Página', parentSlug: null }];
-    expect(() => listadosDe(cats, [en('a', SLUG_PAGINA)])).toThrow(/"pagina".*paginado del catálogo.*Cambiale el enlace/);
+    expect(() => listadosDe(cats, [en('a', SLUG_PAGINA)])).toThrow(/"pagina".*paginado del catálogo.*Cámbiale el enlace/);
   });
 
   it('una SUBcategoría `pagina` también (una regla, sin casos: como sin-categoria)', () => {

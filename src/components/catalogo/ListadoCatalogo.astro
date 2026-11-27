@@ -132,26 +132,21 @@ const descripcion = deCategoria
   </section>
 
   <section class="section pt-0">
-    {
-      general && productos.length === 0 ? (
-        <div class="container shop-state">
-          <strong>Todavía no hay productos publicados.</strong>
-          <p class="dim">Estamos preparando el catálogo. Mientras tanto, escríbenos y cotizamos tu pieza.</p>
-        </div>
-      ) : (
-        <Catalogo
-          client:load
-          productos={vista.productos}
-          indice={vista.indice}
-          raices={chips}
-          info={info}
-          cat={cat}
-          sub={sub}
-          pagina={pagina}
-          paginas={paginas}
-        />
-      )
-    }
+    {/*
+      Con el catálogo vacío también se monta la isla: ella dice «Todavía no hay productos
+      publicados» y, si el refresco en vivo trae productos, los muestra sin reconstruir.
+    */}
+    <Catalogo
+      client:load
+      productos={vista.productos}
+      indice={vista.indice}
+      raices={chips}
+      info={info}
+      cat={cat}
+      sub={sub}
+      pagina={pagina}
+      paginas={paginas}
+    />
   </section>
 
   <CtaCotizar

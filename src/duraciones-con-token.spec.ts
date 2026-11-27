@@ -34,8 +34,8 @@ import { reglas } from './test/css';
  *    `describe` de este archivo: exenta no puede significar «sin vigilar».
  * 2. **Las duraciones de valor cero** (`0s`, `0.01ms`). Ahí no hay movimiento que
  *    tokenizar: son la **guardia de `prefers-reduced-motion`** (`0.01ms` es un valor
- *    mágico deliberado) y el `visibility 0s` del panel de filtros, que cambia de golpe a
- *    propósito. ⚠️ Se eximen **por su valor y no por dónde viven**: un guardián que
+ *    mágico deliberado) y los `visibility 0s` (p. ej. las flechas del carrusel), que
+ *    cambian de golpe a propósito. ⚠️ Se eximen **por su valor y no por dónde viven**: un guardián que
  *    eximiera «el bloque de la guardia» tendría que saber ubicarlo, y el día que la
  *    guardia se mueva o se duplique empezaría a mentir.
  * 3. **`src/components/ui/dialog.tsx`**, que trae una utilidad `duration-200` de Tailwind.
@@ -153,7 +153,7 @@ const duracionesAMano = (): Hallazgo[] => {
 
       for (const t of sospechosos) {
         // Un token está bien, y una duración de cero no es movimiento que tokenizar
-        // (la guardia de `reduce` y el `visibility 0s` del panel de filtros).
+        // (la guardia de `reduce` y los `visibility 0s`, como el de las flechas del carrusel).
         if (t === '' || t === '@token' || !TIEMPO.test(t) || aMs(t) < 1) continue;
         salida.push({
           donde: `${hoja.ruta}:${lineaDe(hoja.css, m.index)}`,

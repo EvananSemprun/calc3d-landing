@@ -165,9 +165,9 @@ describe('<Cruce>', () => {
 
 /**
  * ⚠️ **Las DOS tarjetas tienen que cruzar lo mismo.** `TarjetaProducto` (paginado
- * estático) y `TarjetaIndice` (filtrado) se ven iguales y son dos componentes distintos:
+ * estático) y `TarjetaIndice` (búsqueda u orden) se ven iguales y son dos componentes distintos:
  * este repo ya dejó pasar dos veces lo mismo por cubrir una sola (la insignia «Nuevo» y
- * la moneda «USD»). El visitante ve la segunda recién después de tocar un filtro.
+ * la moneda «USD»). El visitante ve la segunda recién después de buscar u ordenar.
  */
 const producto = (extra: Partial<ProductoVitrina> = {}): ProductoVitrina => ({
   id: 'arbol',
