@@ -85,6 +85,9 @@ saltar a otro.
   `.tsx` para las **islas**: `catalogo/` (catálogo con buscador + tarjetas), `ficha/` (galería, opciones,
   personalización), `carrito/` (cajón + checkout + pieza a medida), `inicio/` (hero
   estático + flash sale). `components/ui/` son los primitivos de shadcn.
+- `src/components/IconoRed.astro` — íconos SVG en línea del pie: WhatsApp e Instagram (Simple
+  Icons) y megáfono de lucide para el Canal; `aria-hidden`, sin librería nueva. Lo fija
+  `src/footer-iconos.spec.ts` (cada enlace de Contacto lleva su ícono antes del texto).
 - `src/lib/` — **lógica pura con tests** (vitest): `precio`, `producto` (`adapt` + tipos),
   `galeria`, `ficha`, `carrito` (estado localStorage), `pedido`, `telefono`, `banner`,
   `escape`, `subir-foto`, `api` (lectura), `api-escritura` (las 2 escrituras).
@@ -1454,5 +1457,5 @@ Día largo. Lo que hay que saber si venís de una versión anterior de este arch
 - **Hay tests de PANTALLA** (jsdom + testing-library), elegidos por la extensión del
   archivo: `*.spec.ts` → node, `*.spec.tsx` → jsdom. Hasta ese día ni un test tocaba el
   JSX y se podía borrar un botón con la suite en verde.
-- **El pie** lleva teléfono, Instagram y canal de WhatsApp; en Contacto quedó solo el
-  enlace de WhatsApp, sin el número repetido.
+- **El pie** lleva, en Contacto, WhatsApp, Instagram y el Canal, cada uno con su ícono
+  (2026-11-26, `IconoRed.astro`); el número no se repite como texto.

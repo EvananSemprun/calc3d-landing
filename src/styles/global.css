@@ -1273,6 +1273,13 @@ html[data-bl-navegando] { scroll-behavior: auto; }
        centrado de varias líneas no se lee. */
     .pdp-lead,
     .pdp-desc { text-align: left; }
+
+    /* El esqueleto sigue al texto real: las barras de lo que va centrado se centran para que
+       al llegar la ficha nada salte. Los renglones de la descripción quedan a la izquierda. */
+    .esq-titulo,
+    .esq-hechos,
+    .esq-precio,
+    .esq-unidad { margin-inline: auto; }
   }
 }
 

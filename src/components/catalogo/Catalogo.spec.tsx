@@ -113,6 +113,21 @@ describe('Catalogo: buscador, chips y orden arriba', () => {
     expect(nombres()).toHaveLength(4);
   });
 
+  it('listado vivo vacío + orden elegido: dice que no hay productos, no «búsqueda sin resultados»', () => {
+    irA('/tienda/?orden=precio-asc');
+    montar({ lista: [] });
+    expect(screen.getByText('Todavía no hay productos publicados.')).toBeInTheDocument();
+    expect(screen.queryByText(/No encontramos productos/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Limpiar búsqueda' })).toBeNull();
+  });
+
+  it('una categoría vacía dice que no hay productos AHÍ y enlaza a todo el catálogo', () => {
+    montar({ cat: 'llaveros', lista: [] });
+    expect(screen.getByText('Por ahora no hay productos en esta categoría.')).toBeInTheDocument();
+    expect(screen.queryByText(/Estamos preparando el catálogo/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ver todo el catálogo' })).toHaveAttribute('href', '/tienda/');
+  });
+
   it('elegir «Precio menor» ordena por precio', async () => {
     montar();
     const orden = screen.getByRole('combobox', { name: 'Ordenar' });
@@ -261,7 +276,7 @@ describe('Catalogo: el refresco en vivo con la API respondiendo', () => {
     fetchCategorias.mockResolvedValue(categorias);
     montar({ cat: 'navidad' });
     expect(nombres()).toHaveLength(4);
-    await waitFor(() => expect(screen.getByText('Todavía no hay productos publicados.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Por ahora no hay productos en esta categoría.')).toBeInTheDocument());
     expect(screen.queryAllByRole('article')).toHaveLength(0);
     expect(contador()).toBe('0 productos');
   });

@@ -253,11 +253,22 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
         {total} producto{total === 1 ? '' : 's'}
       </p>
 
-      {!activo && sinProductos ? (
-        <div className="shop-state" id="shopGrid">
-          <strong>Todavía no hay productos publicados.</strong>
-          <p className="dim">Estamos preparando el catálogo. Mientras tanto, escríbenos y cotizamos tu pieza.</p>
-        </div>
+      {sinProductos ? (
+        // ⚠️ Vale también con un orden elegido (`activo`): con el listado vacío no hay nada
+        // que buscar, y «Limpiar búsqueda» no podía arreglar nada.
+        cat !== null ? (
+          <div className="shop-state" id="shopGrid">
+            <strong>Por ahora no hay productos en esta categoría.</strong>
+            <Button asChild className="mt-3.5 h-10 px-[18px]">
+              <a href={RUTA_GENERAL}>Ver todo el catálogo</a>
+            </Button>
+          </div>
+        ) : (
+          <div className="shop-state" id="shopGrid">
+            <strong>Todavía no hay productos publicados.</strong>
+            <p className="dim">Estamos preparando el catálogo. Mientras tanto, escríbenos y cotizamos tu pieza.</p>
+          </div>
+        )
       ) : !activo && paginaQueNoExiste ? (
         <div className="shop-state" id="shopGrid">
           <strong>Esta página del catálogo ya no existe.</strong>

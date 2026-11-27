@@ -203,6 +203,21 @@ describe('el esqueleto de la ficha reserva el espacio de la ficha', () => {
     ).toBe(aplanar(`calc(var(--spacing) * ${n})`));
   });
 
+  it.each(['.esq-titulo', '.esq-hechos', '.esq-precio', '.esq-unidad'])(
+    'a ≤900 px `%s` se centra, igual que el texto que imita (la ficha va centrada)',
+    (barra) => {
+      // En móvil `.pdp-info` centra el texto: si la barra se queda a la izquierda, al
+      // llegar la ficha el texto salta. jsdom no tiene layout, así que se lee el CSS.
+      const reglasMovil = TODAS.filter(
+        (r) => r.selectores.includes(barra) && r.envoltorios.some((e) => /max-width:\s*900px/.test(e)),
+      );
+      expect(
+        reglasMovil.some((r) => /margin-inline:\s*auto/.test(r.cuerpo)),
+        `Falta \`${barra} { margin-inline: auto }\` dentro de @media (max-width: 900px).`,
+      ).toBe(true);
+    },
+  );
+
   it('el esqueleto no mueve nada: ni animación ni transición', () => {
     // Decisión del 2026-11-09, y es deliberada: un esqueleto que late lo hace **en
     // bucle**, y el techo de movimiento del plan es `--dur-lenta` (420 ms). Un ciclo de
