@@ -1292,6 +1292,40 @@ del catálogo.
 - **Flash Sale**: isla que consume `/public/store/sale`; `{ sale: null }` → oculta. Contador
   regresivo; el precio cobrado NO cambia (solo tacha + badge `-XX%`).
 
+### Nieve de diciembre (2026-11-27)
+
+Pedido del dueño: copos cayendo en el hero de la portada **del 1/12 00:00 al 31/12 23:59:59,
+hora de Caracas**, todos los años. Solo en el hero. `components/inicio/Nieve.tsx` +
+`lib/temporada.ts` (`esTemporadaDeNieve`) + el bloque «La NIEVE de diciembre» al final de
+`global.css`.
+
+- **Se decide SOLO en el cliente, en un efecto.** El render del servidor (lo horneado) no
+  pinta nada: si decidiera en el render, el HTML dependería del día del build (un despliegue
+  del 30/11 dejaría diciembre sin nieve). Lo fijan `Nieve.spec.tsx` (sobre
+  `renderToStaticMarkup`) y `pnpm test:dist` (sigue 9/9, `dist/index.html` sin copos).
+- **Hora de Caracas, no la del visitante**: el mes se lee con `Intl.DateTimeFormat` en
+  `America/Caracas`. ⚠️ **`temporada.spec.ts` corre los bordes bajo cinco zonas del proceso
+  (`process.env.TZ`) a propósito**: esta máquina está en Caracas, y ahí una versión con
+  `getMonth()` pasa en verde (medido: 7/7 en verde solo con Caracas, 8 rojos con las demás).
+- **Con `prefers-reduced-motion: reduce` no se monta**, y `global.css` además la esconde
+  (por si la preferencia cambia con la página abierta). La guardia universal también la
+  alcanza.
+- **Debajo del texto**: capa `z-index: 0` después de `.hero-fondo` (encima del fondo y del
+  velo) y el `.container` en `z-index: 1` (`.hero-home > .container`, que ahora cubre también
+  el hero sin banners). `pointer-events: none` + `aria-hidden`. Medido con Playwright: 0 de
+  600 puntos del hero devuelven la nieve en `elementFromPoint`, y el control positivo
+  (nieve forzada encima y clicable) da 600/600.
+- **36 copos, 18 en ≤560px** (el CSS esconde del 19 en adelante; el DOM tiene 36 siempre).
+  Círculos, no el carácter ❄ (que en algunos sistemas sale como emoji de color). Semilla fija
+  (mulberry32): no se re-barajan al cambiar de diapositiva. Solo `transform`: cada copo es
+  una columna del alto del hero que baja `translateY(100%)` y su `::before` se mece en X.
+- ⚠️ **Las duraciones (8–16 s) NO salen de `--dur-*`**: esos tokens son respuestas de la
+  interfaz con techo de 420 ms. Viajan por copo en variables `--copo-*` (inline), que
+  `duraciones-con-token.spec.ts` no cuenta como números sueltos. Es una excepción
+  consciente, no un agujero del guardián que haya que tapar.
+- **Límite conocido:** con la portada abierta cruzando la medianoche del 31/12, la nieve
+  sigue hasta recargar o navegar. Es decoración; no vale un temporizador.
+
 ## Marca (fuente de verdad del CSS en `src/styles`)
 Navy + amarillo, Poppins, oscuro siempre (`<html class="dark">`). Paleta en
 `src/lib/tokens.css` (`--ink-900 #000814`, `--ink-700 #001D3D`, `--ink-600 #003566`,

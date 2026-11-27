@@ -4,6 +4,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { fetchBanners } from '@/lib/api';
 import { bannersDeHero, enlaceBanner, type Banner } from '@/lib/banner';
 import { useEnVivo } from '@/lib/vivo';
+import Nieve from './Nieve';
 
 /**
  * El hero de la portada, EN VIVO.
@@ -57,6 +58,8 @@ export default function HeroEnVivo({
   if (slides.length === 0) {
     return (
       <section className="hero hero-home" aria-label="Banano Lab, impresión 3D a pedido">
+        {/* La nieve de diciembre: hermana del `.container`, nunca adentro (ver `Nieve.tsx`). */}
+        <Nieve />
         <div className="container hero-art-grid">
           <div>
             <span className="kicker">Impresión 3D</span>
@@ -119,6 +122,8 @@ export default function HeroEnVivo({
           <img src={slides[activa].backgroundUrl ?? ''} alt="" />
         </div>
       )}
+      {/* Encima del fondo (va después en el DOM) y debajo del `.container`. */}
+      <Nieve />
       <div className="container">
         {slides.map((b, i) => {
           const href = enlaceBanner(b, rutasDeCategoria);

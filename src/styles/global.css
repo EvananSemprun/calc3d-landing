@@ -1901,3 +1901,62 @@ img[data-fundir][data-cargando] { opacity: 0; }
   .pdp-mismos legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
   .pdp-mismos label { cursor: pointer; margin-right: 12px; }
   .pdp-mismos p { margin: 6px 0 0; font-size: 13px; }
+
+/* ── La NIEVE de diciembre ──────────────────────────────────────────────────────────
+   Copos cayendo en el hero de la portada, solo en diciembre en hora de Caracas (lo decide
+   `Nieve.tsx` en el navegador; el HTML horneado no trae ninguno). Fuera de `@layer`, como
+   el resto de lo agregado al final de este archivo.
+
+   - **Debajo del texto**: la capa va en `z-index: 0` y DESPUÉS de `.hero-fondo` en el DOM
+     (así queda encima del fondo y de su velo); el `.container` del hero va en
+     `z-index: 1`. En el carrusel eso ya existía; el hero sin banners no lo necesitaba
+     hasta ahora y lo gana acá. Además `pointer-events: none`: un copo nunca se queda
+     con un clic.
+   - **Solo `transform`**, nada de `top`/`left` animados ni canvas: cada copo es una
+     columna del alto del hero que baja un `translateY(100%)` (el `%` de un `translate`
+     es del propio elemento, y la columna mide lo que mide el hero), y el punto blanco
+     (`::before`) se mece con su propio `translateX`.
+   - ⚠️ **Las duraciones (8–16 s) NO salen de los tokens `--dur-*`, a propósito**: esos
+     son para respuestas de la interfaz y tienen techo en `--dur-lenta` (420 ms). Esto es
+     ambiente, no respuesta. Vienen por copo en variables `--copo-*` que escribe
+     `Nieve.tsx`, y por eso `duraciones-con-token.spec.ts` no las ve como números sueltos.
+   - Con `prefers-reduced-motion` el componente no la monta, la guardia universal mata
+     sus animaciones y, por si la preferencia cambia con la página abierta, abajo se
+     esconde entera. */
+.hero-home > .container { position: relative; z-index: 1; }
+.nieve { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.copo {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: var(--copo-tam);
+  animation: nieve-caer var(--copo-caida) linear var(--copo-retardo) infinite;
+  will-change: transform;
+}
+.copo::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(-1 * var(--copo-tam));
+  width: var(--copo-tam);
+  height: var(--copo-tam);
+  border-radius: 50%;
+  background: var(--text);
+  opacity: var(--copo-opacidad);
+  animation: nieve-vaiven var(--copo-vaiven-dur) ease-in-out var(--copo-retardo) infinite alternate;
+}
+@keyframes nieve-caer {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(100% + var(--copo-tam))); }
+}
+@keyframes nieve-vaiven {
+  from { transform: translateX(calc(-1 * var(--copo-vaiven))); }
+  to { transform: translateX(var(--copo-vaiven)); }
+}
+/* En el teléfono, la mitad: 36 copos en 390 px de ancho son una ventisca. */
+@media (max-width: 560px) {
+  .copo:nth-child(n + 19) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nieve { display: none; }
+}
