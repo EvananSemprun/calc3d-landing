@@ -200,7 +200,6 @@ const entrada = (extra: Partial<EntradaIndice> = {}): EntradaIndice => ({
   id: 'arbol',
   name: 'Árbol',
   price: 8,
-  colors: [],
   image: null,
   priceTiers: [],
   minQty: 1,

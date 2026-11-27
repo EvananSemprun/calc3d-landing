@@ -26,7 +26,13 @@ export function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
-function palabrasDe(consulta: string): string[] {
+/**
+ * Las palabras de una consulta, normalizadas y sin relleno (si TODAS son relleno, se
+ * quedan: «de» sola tiene que buscar algo). La usan este buscador y el del catálogo
+ * (`catalogo.ts`): con dos versiones, la misma consulta encontraría cosas distintas en
+ * la portada y en /tienda/.
+ */
+export function palabrasDe(consulta: string): string[] {
   const todas = normalizar(consulta).split(/[^a-z0-9ñ]+/).filter(Boolean);
   const utiles = todas.filter((t) => !RELLENO.has(t));
   return utiles.length > 0 ? utiles : todas;

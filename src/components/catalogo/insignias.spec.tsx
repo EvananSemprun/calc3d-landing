@@ -113,7 +113,6 @@ describe('la tarjeta del índice dibuja las mismas insignias que la del paginado
     id: 'arbol',
     name: 'Árbol',
     price: 8,
-    colors: [],
     image: null,
     priceTiers: [],
     minQty: 1,

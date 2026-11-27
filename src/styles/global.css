@@ -185,10 +185,10 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     /* También el retardo, o una transición de 0.01ms sigue esperando el suyo. El caso
-       real es `.filters` (`visibility 0s var(--dur-panel)`): con `reduce` el panel salía
-       de pantalla al instante pero seguía enfocable todo lo que durara el deslizamiento
-       (300 ms cuando se midió, hoy `--dur-panel`), así que el teclado entraba a controles
-       que ya no se veían. */
+       que lo destapó fue el viejo panel lateral de filtros (`visibility 0s` con retardo,
+       borrado el 2026-11-26): con `reduce` salía de pantalla al instante pero seguía
+       enfocable todo lo que duraba el deslizamiento, así que el teclado entraba a
+       controles que ya no se veían. Vale para cualquier transición con retardo. */
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
@@ -200,7 +200,6 @@
      anularse acá, y eso lo exige `hover-con-reduce.spec.ts`: la política no son tres
      excepciones escritas a mano. */
   .product:hover, .product:hover .product-photo { transform: none; }
-  .color-pick:hover { transform: none; }
   .btn-wa:hover { transform: none; }
 }
 
@@ -651,92 +650,52 @@ html[data-bl-navegando] { scroll-behavior: auto; }
 
 /* ============================================================
    Catálogo (/tienda/), portado de assets/styles.css (sección TIENDA y tarjeta de
-   producto). Los controles (select, slider, botones, insignias) son de shadcn: acá
-   solo queda la disposición y lo que no existe como componente (chips, colores).
+   producto). Los controles (campo, select, botones, insignias) son de shadcn: acá
+   solo queda la disposición y lo que no existe como componente (los chips).
    ============================================================ */
 @layer components {
   .mono { font-family: var(--font-display); }
 
   .shop-head { padding-block: clamp(40px, 6vw, 72px) clamp(28px, 4vw, 44px); }
   .shop-head .lead { margin-top: 14px; }
-  .shop-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 40px; align-items: start; }
 
-  /* ---------- Barra lateral de filtros ---------- */
-  .filters { position: sticky; top: 92px; display: flex; flex-direction: column; gap: 26px; }
-  .filters-head { display: flex; align-items: center; justify-content: space-between; }
-  .filters-head strong { font-family: var(--font-display); font-size: 18px; }
-  .filters-clear { background: none; border: none; color: var(--text-dim); font-size: 13px; cursor: pointer; }
-  .filters-clear:hover { color: var(--yellow); }
-  .filters-close {
-    display: none;
-    width: 32px;
-    height: 32px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9px;
-    background: transparent;
-    border: none;
+  /* ---------- Barra del catálogo (2026-11-26): buscador · chips · orden ----------
+     Todo arriba, sin columna lateral (decisión del dueño). En escritorio va en UNA fila:
+     buscador flexible hasta 360px, los chips en el medio (con wrap si no entran) y el
+     orden a la derecha. En ≤900px se apila (ver el @media de abajo). */
+  .shop-toolbar { display: flex; align-items: center; gap: 14px 18px; margin-bottom: 14px; }
+  .shop-buscar { position: relative; flex: 1 1 240px; max-width: 360px; }
+  .shop-buscar-icono {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    translate: 0 -50%;
     color: var(--text-dim);
-    cursor: pointer;
+    pointer-events: none;
   }
-  .filters-close:hover { background: var(--card); color: var(--text); }
-  .filter-group h4 {
-    font-size: 12px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--text-dim);
-    margin: 0 0 14px;
-    font-weight: 700;
-  }
-  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .shop-orden-caja { flex: 0 0 190px; margin-left: auto; }
+  .result-count { margin: 0 0 22px; font-size: 13px; }
+  /* Los chips de categoría son ENLACES (`aria-current="page"` en el activo): píldoras,
+     el activo en amarillo con texto oscuro. El hover solo cambia color: no mueve nada. */
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; min-width: 0; }
   .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
     font-weight: 600;
     font-size: 13.5px;
-    padding: 8px 14px;
+    padding: 0 16px;
     border-radius: 999px;
     border: 1.5px solid var(--card-line);
     background: transparent;
     color: var(--text-dim);
-    cursor: pointer;
-    transition: all var(--dur-rapida);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color var(--dur-rapida), border-color var(--dur-rapida), background-color var(--dur-rapida);
   }
   .chip:hover { border-color: var(--card-line-strong); color: var(--text); }
-  .chip[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink-900); }
-  .color-row { display: flex; gap: 12px; flex-wrap: wrap; }
-  .color-pick {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: var(--c);
-    border: 2px solid var(--card-line);
-    position: relative;
-    cursor: pointer;
-    transition: transform var(--dur-rapida), border-color var(--dur-rapida);
-  }
-  /* Solo con puntero real: en un teléfono el :hover se queda pegado tras tocar
-     (y acá se queda pegado AGRANDADO). Su `transform` se anula en la guardia de
-     `reduce`, como el de `.product` y el de `.btn-wa`. */
-  @media (hover: hover) {
-    .color-pick:hover { transform: scale(1.1); }
-  }
-  .color-pick[aria-pressed="true"] { border-color: var(--yellow); }
-  .color-pick[aria-pressed="true"]::after {
-    content: "✓";
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: var(--ink-900);
-    font-weight: 700;
-    font-size: 14px;
-    text-shadow: 0 0 3px rgba(255, 255, 255, 0.6);
-  }
-  .range-val { font-size: 13px; color: var(--text-dim); margin-top: 12px; }
-  .range-val span { color: var(--yellow); }
+  .chip[aria-current="page"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink-900); }
 
-  /* ---------- Barra superior y rejilla ---------- */
-  .shop-toolbar { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
-  .filters-toggle { display: none; }
   .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Destacados: cuatro por fila en escritorio y DOS en celular. Con una sola columna,
      ocho productos eran ocho pantallas de scroll y la portada se sentía vacía igual. */
@@ -852,29 +811,10 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   }
 
   @media (max-width: 900px) {
-    .shop-layout { grid-template-columns: minmax(0, 1fr); }
-    /* Panel lateral deslizable. Cerrado queda fuera de la tabulación (visibility),
-       si no el teclado entraría a controles que no se ven.
-       ⚠️ En `visibility 0s var(--dur-panel)` el segundo tiempo es un RETRASO, y lleva el
-       mismo token que la duración del `transform` a propósito: el panel tiene que seguir
-       visible hasta que termine de salir. Con dos números distintos, desaparecía antes de
-       llegar al borde o se quedaba enfocable después. */
-    .filters {
-      position: fixed;
-      inset: 0 auto 0 0;
-      z-index: 150;
-      width: min(320px, 86vw);
-      background: var(--ink-800);
-      border-right: 1px solid var(--card-line);
-      padding: 24px;
-      transform: translateX(-100%);
-      visibility: hidden;
-      transition: transform var(--dur-panel) var(--ease), visibility 0s var(--dur-panel);
-      overflow-y: auto;
-    }
-    .filters.open { transform: none; visibility: visible; transition: transform var(--dur-panel) var(--ease), visibility 0s; }
-    .filters-toggle { display: inline-flex; }
-    .filters-close { display: inline-flex; }
+    /* La barra se apila: buscador a ancho completo, chips con wrap, orden a ancho completo. */
+    .shop-toolbar { flex-direction: column; align-items: stretch; }
+    .shop-buscar { flex: none; max-width: none; }
+    .shop-orden-caja { flex: none; margin-left: 0; }
     .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 900px) {
@@ -1853,6 +1793,8 @@ img[data-fundir][data-cargando] { opacity: 0; }
   }
   /* 15px de texto a 1.5 de interlínea son ~23: faltan ~21 repartidos arriba y abajo. */
   .footer a { padding-block: 11px; }
+  /* Los chips de categoría del catálogo miden 40 con puntero fino. */
+  .chip { min-height: 44px; }
 }
 
 /* ── El FONDO del hero ──────────────────────────────────────────────────────────────

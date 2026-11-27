@@ -14,7 +14,7 @@ import {
 import type { Banner } from './banner';
 import type { Categoria } from './catalogo';
 import type { ColeccionPortada } from './portada';
-import { categoriasDelIndice, listadosDe, raicesConProductos, type Listado } from './paginacion';
+import { listadoGeneral, listadosDe, raicesConProductos, type Listado, type ListadoGeneral } from './paginacion';
 import type { ProductoVitrina } from './producto';
 
 export interface DatosTienda {
@@ -37,10 +37,10 @@ export interface DatosTienda {
    */
   coleccion: ColeccionPortada | null;
   listados: Listado[];
-  /** Raíces con productos: los enlaces del pie en TODAS las páginas de la tienda. */
+  /** El catálogo GENERAL (`/tienda/`): todos los productos, también los sin categoría. */
+  general: ListadoGeneral;
+  /** Raíces con productos: los enlaces del pie en TODAS las páginas y los chips del catálogo. */
   raices: { slug: string; nombre: string; n: number }[];
-  /** Las raíces más "Sin categoría" si hay huérfanos: solo para el índice de /tienda/. */
-  categoriasDelIndice: { slug: string; nombre: string; n: number }[];
 }
 
 let pendiente: Promise<DatosTienda> | null = null;
@@ -73,8 +73,8 @@ export function cargarTienda(): Promise<DatosTienda> {
     // piso («desde $8» en el árbol, que llega a $30). Las dos ya se piden en este mismo
     // build, así que no cuesta una consulta más.
     listados: listadosDe(categorias, completos),
+    general: listadoGeneral(completos),
     raices: raicesConProductos(categorias, completos),
-    categoriasDelIndice: categoriasDelIndice(categorias, completos),
   }));
   return pendiente;
 }
@@ -99,4 +99,17 @@ export async function rutasDeListado({ subcategoria, paginas }: { subcategoria: 
         props: { listado, info, raices, n },
       }));
     });
+}
+
+/**
+ * El `getStaticPaths` de `/tienda/pagina/<n>/`: las páginas 2 en adelante del catálogo
+ * general (la 1 es `/tienda/`, `pages/tienda/index.astro`). Con 24 productos o menos no
+ * hay ninguna, y eso es correcto: devolver `[]` no genera rutas.
+ */
+export async function rutasDelGeneral() {
+  const { general, info, raices } = await cargarTienda();
+  return Array.from({ length: general.paginas - 1 }, (_, i) => i + 2).map((n) => ({
+    params: { page: String(n) },
+    props: { listado: general, info, raices, n },
+  }));
 }

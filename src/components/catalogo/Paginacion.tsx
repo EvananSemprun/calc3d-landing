@@ -1,7 +1,7 @@
 // Paginación del listado. Dos modos con el mismo aspecto:
-//  - ESTÁTICO (sin filtros): enlaces reales a /pagina/<n>/. Es lo que lee un buscador y
+//  - ESTÁTICO (sin búsqueda): enlaces reales a /pagina/<n>/. Es lo que lee un buscador y
 //    lo que funciona sin JavaScript.
-//  - CLIENTE (con un filtro activo): botones; la isla pagina sobre el índice.
+//  - CLIENTE (con una búsqueda u otro orden): botones; la isla pagina sobre el índice.
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { rutaDePagina, ventanaDePaginas } from '@/lib/paginacion';
@@ -9,8 +9,8 @@ import { rutaDePagina, ventanaDePaginas } from '@/lib/paginacion';
 interface Props {
   actual: number;
   total: number;
-  /** Ruta de la categoría: activa el modo de enlaces. */
-  cat: string;
+  /** Ruta del listado para el modo de enlaces: null = el catálogo general (`/tienda/`). */
+  cat: string | null;
   sub: string | null;
   /** Presente = modo cliente (botones). */
   onIr?: (n: number) => void;

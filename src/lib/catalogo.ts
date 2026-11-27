@@ -1,18 +1,15 @@
-// Lógica del catálogo (filtros, orden, URL compartible). Pura: sin DOM ni React, para
-// poder probarla en node. Es el porte de `Shop` en tienda/index.html del sitio viejo;
-// ante la duda, manda ese comportamiento.
+// Lógica del catálogo (buscador por nombre, orden y URL compartible). Pura: sin DOM ni
+// React, para poder probarla en node.
+//
+// Desde el 2026-11-26 (decisión del dueño) el catálogo tiene TRES controles, todos
+// arriba: buscador por nombre, chips de categoría (son ENLACES, no estado: ver
+// `Catalogo.tsx`) y orden. Se quitaron el filtro de color, el de precio máximo, la
+// columna lateral y el mínimo de productos para mostrar los controles. Si un comentario
+// viejo habla de `?col&max&sort`, está superado: la URL es `?q&orden&p`.
+import { normalizar, palabrasDe } from './indice-busqueda';
+import { indiceDeCategoria, paginaDe, type EntradaIndice } from './paginacion';
+import { destacadosDe } from './portada';
 import type { ProductoVitrina } from './producto';
-import type { EntradaIndice } from './paginacion';
-
-export type Orden = 'featured' | 'price-asc' | 'price-desc' | 'name';
-
-/** Estado de los filtros (la categoría es la RUTA, no un filtro). Arreglos (no Set) para que React los compare por valor. */
-export interface Filtros {
-  /** Colores (`value`) — multi-selección. */
-  colors: string[];
-  maxPrice: number;
-  sort: Orden;
-}
 
 export interface Categoria {
   slug: string;
@@ -21,105 +18,130 @@ export interface Categoria {
   parentSlug?: string | null;
 }
 
-/** Colores presentes en el catálogo como pares [nombre, hex]. */
-export type ColorFiltro = [value: string, hex: string];
+export type Orden = 'destacados' | 'precio-asc' | 'precio-desc';
 
-/** Datos contra los que se valida lo que llega por la URL. */
-export interface ContextoUrl {
-  colores: ColorFiltro[];
-  tope: number;
+/** Los órdenes, con el rótulo que ve el visitante. El primero es el de por defecto. */
+export const ORDENES: readonly { valor: Orden; etiqueta: string }[] = [
+  { valor: 'destacados', etiqueta: 'Destacados' },
+  { valor: 'precio-asc', etiqueta: 'Precio menor' },
+  { valor: 'precio-desc', etiqueta: 'Precio mayor' },
+];
+
+/** Lo que el visitante eligió. La categoría NO está acá: es la RUTA. */
+export interface EstadoCatalogo {
+  q: string;
+  orden: Orden;
 }
 
-const ORDENES_VALIDOS: readonly Orden[] = ['price-asc', 'price-desc', 'name'];
+export const ESTADO_INICIAL: EstadoCatalogo = { q: '', orden: 'destacados' };
 
-/** Los colores salen de los productos reales, no de una lista fija. */
-export function coloresDe(productos: readonly ProductoVitrina[]): ColorFiltro[] {
-  const colores = new Map<string, string>();
-  for (const p of productos) {
-    for (const c of p.colorList) colores.set(c.value, c.hex);
-  }
-  return [...colores];
+/**
+ * ¿Hay algo elegido que cambie lo que se ve? Una consulta de puros espacios o signos no
+ * cuenta (no tiene palabras): con ella se sigue viendo la página estática del build.
+ */
+export function hayBusqueda(e: EstadoCatalogo): boolean {
+  return palabrasDe(e.q).length > 0 || e.orden !== 'destacados';
 }
 
-/** El tope del control de precio se ajusta al producto más caro del catálogo real. */
-export function topePrecio(productos: readonly { price: number }[]): number {
-  return Math.max(120, ...productos.map((p) => Math.ceil(p.price)));
+/**
+ * Los que tienen en el NOMBRE todas las palabras de la consulta, sin importar
+ * mayúsculas ni tildes. Mismas palabras que el buscador de la portada (`palabrasDe`):
+ * «soporte de celular» no exige el «de». Una consulta sin palabras devuelve todo.
+ */
+export function filtrarPorNombre<T extends { name: string }>(lista: readonly T[], q: string): T[] {
+  const palabras = palabrasDe(q);
+  if (palabras.length === 0) return [...lista];
+  return lista.filter((p) => {
+    const nombre = normalizar(p.name);
+    return palabras.every((w) => nombre.includes(w));
+  });
 }
 
-export function filtrosIniciales(tope: number): Filtros {
-  return { colors: [], maxPrice: tope, sort: 'featured' };
+/**
+ * Ordena sin mutar la lista. `destacados` es el orden de la franja de la portada
+ * (`destacadosDe`: primero los que tienen insignia); los de precio, por precio de lista.
+ * Los tres son ESTABLES: ante un empate manda el orden de entrada, que es el de la API.
+ */
+export function ordenar<T extends { price: number; badge?: string | null }>(lista: readonly T[], orden: Orden): T[] {
+  if (orden === 'destacados') return destacadosDe(lista, lista.length);
+  const copia = [...lista];
+  // `Array.prototype.sort` es estable desde ES2019: el empate conserva el orden de entrada.
+  if (orden === 'precio-asc') copia.sort((a, b) => a.price - b.price);
+  else copia.sort((a, b) => b.price - a.price);
+  return copia;
 }
 
-export function hayFiltros(f: Filtros, tope: number): boolean {
-  return f.colors.length > 0 || f.maxPrice < tope || f.sort !== 'featured';
+/**
+ * Lo que una pantalla de catálogo pinta SIN búsqueda: la página `n` y el índice de todo
+ * el listado, los dos ya en orden «Destacados».
+ *
+ * ⚠️ El orden por defecto se rotula «Destacados», así que la página estática del build
+ * TIENE que venir en ese orden: si saliera en el de la API, el mismo rótulo diría una
+ * cosa sin buscar y otra con una búsqueda. La usan el build (`ListadoCatalogo.astro`) y
+ * el refresco en vivo (`Catalogo.tsx`): una sola definición, como pide «El build hornea,
+ * y el navegador REFRESCA».
+ */
+export function vistaDeListado(
+  productos: readonly ProductoVitrina[],
+  pagina: number,
+): { productos: ProductoVitrina[]; indice: EntradaIndice[] } {
+  const enOrden = ordenar(productos, 'destacados');
+  return { productos: paginaDe(enOrden, pagina), indice: indiceDeCategoria(enOrden) };
 }
 
-/** Filtra y ordena. No muta la lista original (el orden 'featured' es el de la API). */
-export function filtrar<T extends { name: string; price: number; colors: string[] }>(
-  productos: readonly T[],
-  f: Filtros,
+/** Filtra por nombre y ordena: lo que pinta la isla con una búsqueda u otro orden. */
+export function aplicar<T extends { name: string; price: number; badge?: string | null }>(
+  lista: readonly T[],
+  e: EstadoCatalogo,
 ): T[] {
-  const lista = productos.filter(
-    (p) =>
-      (f.colors.length === 0 || p.colors.some((c) => f.colors.includes(c))) &&
-      p.price <= f.maxPrice,
-  );
-  if (f.sort === 'price-asc') lista.sort((a, b) => a.price - b.price);
-  else if (f.sort === 'price-desc') lista.sort((a, b) => b.price - a.price);
-  else if (f.sort === 'name') lista.sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  return lista;
+  return ordenar(filtrarPorNombre(lista, e.q), e.orden);
 }
 
-function lista(valor: string | null): string[] {
-  return [...new Set((valor ?? '').split(',').filter(Boolean))];
+const ORDENES_VALIDOS = ORDENES.map((o) => o.valor) as readonly string[];
+
+/**
+ * Restaura desde la URL (vista compartible). Un `orden` desconocido se IGNORA, y los
+ * parámetros de los filtros viejos (`col`, `max`, `sort`, `cat`, `mat`) también: un
+ * enlace guardado antes del 2026-11-26 abre el catálogo sin filtrar, no roto.
+ * `search` es `location.search`.
+ */
+export function estadoDesdeUrl(search: string): EstadoCatalogo {
+  const params = new URLSearchParams(search);
+  const orden = params.get('orden');
+  return {
+    q: (params.get('q') ?? '').trim(),
+    orden: orden && ORDENES_VALIDOS.includes(orden) ? (orden as Orden) : 'destacados',
+  };
+}
+
+/** Escribe (o borra) `q` y `orden` en unos parámetros. Lo por defecto no se escribe. */
+function escribir(params: URLSearchParams, e: EstadoCatalogo): void {
+  const q = e.q.trim();
+  if (q) params.set('q', q);
+  else params.delete('q');
+  if (e.orden !== 'destacados') params.set('orden', e.orden);
+  else params.delete('orden');
 }
 
 /**
- * Restaura los filtros desde la URL (vista compartible). Un valor que ya no existe en
- * la categoría se IGNORA, no rompe. `cat` y `mat` de enlaces viejos también se ignoran. `search` es `location.search`.
+ * Devuelve `href` con la búsqueda reflejada: el link es compartible y ATRÁS desde una
+ * ficha vuelve a lo mismo. Lo ajeno (otros parámetros, el hash) se respeta. La página
+ * del cliente (`p`) la escribe `conPagina` (`paginacion.ts`).
  */
-export function filtrosDesdeUrl(search: string, ctx: ContextoUrl): Filtros {
-  const q = new URLSearchParams(search);
-  const f = filtrosIniciales(ctx.tope);
-
-  f.colors = lista(q.get('col')).filter((c) => ctx.colores.some(([v]) => v === c));
-
-  const max = Number(q.get('max'));
-  if (Number.isFinite(max) && max > 0 && max <= ctx.tope) f.maxPrice = max;
-
-  const sort = q.get('sort');
-  if (sort && (ORDENES_VALIDOS as readonly string[]).includes(sort)) f.sort = sort as Orden;
-
-  return f;
-}
-
-/**
- * Devuelve `href` con los filtros reflejados: la vista es compartible (pasás el link y
- * el otro cae en el catálogo filtrado igual) y volver atrás desde una ficha devuelve
- * lo mismo. Un valor por defecto no se escribe, para no ensuciar; lo ajeno a los
- * filtros (otros parámetros, el hash) se respeta.
- */
-export function sincronizarUrl(href: string, f: Filtros, tope: number): string {
+export function sincronizarUrl(href: string, e: EstadoCatalogo): string {
   const url = new URL(href);
-  const poner = (k: string, v: string) => (v ? url.searchParams.set(k, v) : url.searchParams.delete(k));
-  poner('col', f.colors.join(','));
-  poner('max', f.maxPrice < tope ? String(f.maxPrice) : '');
-  poner('sort', f.sort !== 'featured' ? f.sort : '');
+  escribir(url.searchParams, e);
   return url.toString();
 }
 
 /**
- * Mínimo de productos de la categoría para dibujar el panel de filtros. Por debajo, el
- * visitante ve la categoría entera de un vistazo y filtrarla no le ahorra nada; el panel
- * solo agrega ruido y hace leer la categoría como un filtro encendido. El borde es
- * inclusivo (con 6 se dibujan).
- * ⚠️ 6 NO es «una fila»: `.shop-grid` son 3 columnas en escritorio, 2 a ≤900px y 1 a
- * ≤560px, así que son dos filas anchas y hasta seis en un teléfono. El número está
- * elegido por eso: dos filas completas es lo mínimo que ya no se abarca de un vistazo.
+ * El `href` de un chip de categoría conservando la búsqueda y el orden actuales: tocar
+ * «Llaveros» con «taza» escrito lleva a `/tienda/llaveros/?q=taza`. La página (`p`) NO
+ * viaja: en otra categoría es otro resultado.
  */
-export const MINIMO_PARA_FILTRAR = 6;
-
-/** ¿Vale la pena mostrar filtros? Se decide sobre el índice de TODA la categoría, nunca sobre la página de 24. */
-export function valeLaPenaFiltrar(indice: readonly EntradaIndice[]): boolean {
-  return indice.length >= MINIMO_PARA_FILTRAR;
+export function hrefConBusqueda(ruta: string, e: EstadoCatalogo): string {
+  const params = new URLSearchParams();
+  escribir(params, e);
+  const qs = params.toString();
+  return qs ? `${ruta}?${qs}` : ruta;
 }

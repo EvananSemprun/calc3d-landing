@@ -3,7 +3,7 @@ import type { Categoria } from './catalogo';
 import type { TramoPrecio } from './precio';
 import { hayRecargo, type FotoApi, type ProductoVitrina } from './producto';
 
-/** Una categoría tal como la listan la portada y el índice de /tienda/. */
+/** Una categoría tal como la lista la portada (y los chips del catálogo). */
 export interface EntradaCategoria {
   slug: string;
   nombre: string;
@@ -12,29 +12,32 @@ export interface EntradaCategoria {
   portada: FotoApi | null;
 }
 
-/** Tarjetas por página de categoría. */
+/** Tarjetas por página de listado (el general y los de categoría). */
 export const POR_PAGINA = 24;
 
 /**
- * Lo MÍNIMO que los controles (filtros, orden, tope de precio) necesitan de cada
- * producto de la categoría. Viaja a la isla entero, así que cada campo que se agregue
- * se multiplica por el tamaño de la categoría: NO meter `summary`, `desc`,
- * `description`, `specs` ni `optionGroups` — eso reintroduce el HTML de megas que el paginado vino a resolver.
+ * Lo MÍNIMO que los controles (buscador por nombre y orden) necesitan de cada producto
+ * del listado. Viaja a la isla entero, así que cada campo que se agregue se multiplica
+ * por el tamaño del listado —y el general los lleva TODOS—: NO meter `summary`, `desc`,
+ * `description`, `specs`, `optionGroups` ni `images` — eso reintroduce el HTML de megas
+ * que el paginado vino a resolver.
+ *
+ * ⚠️ `colors` se SACÓ el 2026-11-26 junto con el filtro de color: era su único lector.
  */
 export interface EntradaIndice {
   id: string;
   name: string;
   price: number;
-  colors: string[];
   image: FotoApi | null;
   /** Lo que el carrito necesita para el "Agregar" de la tarjeta (ordenar no debe quitar la compra). */
   priceTiers: TramoPrecio[];
   minQty: number;
   requiresOptions: boolean;
-  /** Insignia de la esquina ("Nuevo"…). Sin ella, ordenar por precio le quitaría la insignia a la tarjeta. */
+  /** Insignia de la esquina ("Nuevo"…). Sin ella, ordenar por precio le quitaría la
+   *  insignia a la tarjeta. Es también lo que ordena «Destacados» (`destacadosDe`). */
   badge: string | null;
   /** Insignia AUTOMÁTICA de recién publicado. Por la misma razón que `badge`: filtrar
-   *  por color no puede quitarle a un producto que sea nuevo. */
+   *  por nombre no puede quitarle a un producto que sea nuevo. */
   nuevo: boolean;
   /** true si alguna opción suma: la tarjeta dice «desde». */
   desde: boolean;
@@ -47,7 +50,6 @@ export function indiceDeCategoria(productos: readonly ProductoVitrina[]): Entrad
     id: p.id,
     name: p.name,
     price: p.price,
-    colors: p.colors,
     image: p.image ?? null,
     priceTiers: p.priceTiers,
     minQty: p.minQty,
@@ -64,14 +66,20 @@ export function rutaDeCategoria(cat: string, sub?: string | null): string {
   return sub ? `/tienda/${cat}/${sub}/` : `/tienda/${cat}/`;
 }
 
+/** La ruta del catálogo GENERAL (todos los productos). */
+export const RUTA_GENERAL = '/tienda/';
+
 /**
- * La página 1 es la ruta de la categoría, sin `pagina`: dos URLs para el mismo
- * contenido es contenido duplicado para Google. Las demás llevan `pagina/` en el MEDIO
+ * La página `n` de un listado. `cat` null = el catálogo GENERAL (`/tienda/`,
+ * `/tienda/pagina/2/`).
+ *
+ * La página 1 es la ruta del listado, sin `pagina`: dos URLs para el mismo contenido es
+ * contenido duplicado para Google. Las demás llevan `pagina/` en el MEDIO
  * (`/tienda/llaveros/pagina/2/`): con `/tienda/llaveros/2/` el segmento quedaría ocupado
  * por el número y chocaría con una subcategoría.
  */
-export function rutaDePagina(cat: string, sub: string | null, n: number): string {
-  const base = rutaDeCategoria(cat, sub);
+export function rutaDePagina(cat: string | null, sub: string | null, n: number): string {
+  const base = cat === null ? RUTA_GENERAL : rutaDeCategoria(cat, sub);
   return n <= 1 ? base : `${base}pagina/${n}/`;
 }
 
@@ -104,14 +112,33 @@ export function totalDePaginas(n: number): number {
 /** Slug (y ruta) del listado de los productos que nadie metió en una categoría. */
 export const SLUG_SIN_CATEGORIA = 'sin-categoria';
 
+/**
+ * El segmento del paginado del catálogo general (`/tienda/pagina/2/`).
+ *
+ * ⚠️ Una categoría con este slug tendría su página en `/tienda/pagina/`, y la ruta
+ * `/tienda/pagina/<n>/` del general taparía sus subcategorías (Astro prefiere el
+ * segmento ESTÁTICO `pagina/` al dinámico `[categoria]`, así que ganaría el general sin
+ * avisar). Se rompe el build en vez de publicar un enlace que lleva a otra cosa. Vale
+ * para cualquier categoría, raíz o hija, como `sin-categoria`: una regla, sin casos.
+ */
+export const SLUG_PAGINA = 'pagina';
+
+/** Los slugs que la tienda usa para sus propias rutas: ninguna categoría puede llevarlos. */
+const SLUGS_RESERVADOS: readonly { slug: string; para: string }[] = [
+  { slug: SLUG_SIN_CATEGORIA, para: `los productos sin categoría (/tienda/${SLUG_SIN_CATEGORIA}/)` },
+  { slug: SLUG_PAGINA, para: `el paginado del catálogo (/tienda/${SLUG_PAGINA}/2/)` },
+];
+
 export function listadosDe(categorias: readonly Categoria[], productos: readonly ProductoVitrina[]): Listado[] {
-  // Una categoría real con este slug pisaría el listado de los huérfanos y mezclaría
+  // Una categoría real con un slug reservado pisaría una ruta de la tienda y mezclaría
   // dos cosas distintas bajo la misma URL: se rompe el build en vez de publicarlo mal.
-  if (categorias.some((c) => c.slug === SLUG_SIN_CATEGORIA)) {
-    throw new Error(
-      `Hay una categoría con el enlace "${SLUG_SIN_CATEGORIA}", que la tienda reserva para los productos sin categoría ` +
-        `(/tienda/${SLUG_SIN_CATEGORIA}/). Cambiale el enlace a esa categoría en el panel y volvé a construir.`,
-    );
+  for (const { slug, para } of SLUGS_RESERVADOS) {
+    if (categorias.some((c) => c.slug === slug)) {
+      throw new Error(
+        `Hay una categoría con el enlace "${slug}", que la tienda reserva para ${para}. ` +
+          `Cambiale el enlace a esa categoría en el panel y volvé a construir.`,
+      );
+    }
   }
   const listados: Listado[] = [];
   const colocados = new Set<string>();
@@ -180,12 +207,6 @@ export function rutasDeListados(listados: readonly Listado[]): Record<string, st
 }
 
 /**
- * Las categorías raíz REALES que tienen listado: es lo que va al pie de TODAS las páginas.
- * ⚠️ "Sin categoría" queda afuera a propósito: un solo producto sin asignar le pondría
- * un enlace de relleno al pie del sitio entero. Ese listado aparece solo en el índice de
- * /tienda/ (ver `categoriasDelIndice`).
- */
-/**
  * La foto de portada de una categoría: la primera pieza suya que tenga una.
  *
  * ⚠️ `StoreCategory` NO tiene campo de imagen en la base y no se va a agregar: una foto
@@ -203,6 +224,13 @@ function portadaDe(productos: readonly ProductoVitrina[]): FotoApi | null {
   return null;
 }
 
+/**
+ * Las categorías raíz REALES que tienen listado: es lo que va al pie de TODAS las páginas
+ * y a los chips del catálogo.
+ * ⚠️ "Sin categoría" queda afuera a propósito: un solo producto sin asignar le pondría
+ * un enlace de relleno al pie del sitio entero. Esos productos se ven en el catálogo
+ * general (`/tienda/`), que los incluye.
+ */
 export function raicesConProductos(
   categorias: readonly Categoria[],
   productos: readonly ProductoVitrina[],
@@ -217,20 +245,25 @@ export function raicesConProductos(
     }));
 }
 
-/** Lo que lista el índice de /tienda/: las raíces y, si hay, "Sin categoría" al final. */
-export function categoriasDelIndice(
-  categorias: readonly Categoria[],
-  productos: readonly ProductoVitrina[],
-): EntradaCategoria[] {
-  return listadosDe(categorias, productos)
-    .filter((l) => l.sub === null)
-    .map((l) => ({
-      slug: l.cat,
-      nombre: l.nombre,
-      n: l.productos.length,
-      portada: portadaDe(l.productos),
-    }));
+/**
+ * El catálogo GENERAL (`/tienda/`): TODOS los productos visibles, también los sin
+ * categoría (o con una que ya no existe), en el orden de la API. Se pagina igual que una
+ * categoría (`POR_PAGINA`). Es un listado y no una `Listado` con un slug inventado: no
+ * tiene nombre, ni madre, ni subcategorías, y `cat: null` es lo que lo distingue.
+ */
+export interface ListadoGeneral {
+  cat: null;
+  sub: null;
+  productos: ProductoVitrina[];
+  paginas: number;
 }
+
+export function listadoGeneral(productos: readonly ProductoVitrina[]): ListadoGeneral {
+  return { cat: null, sub: null, productos: [...productos], paginas: totalDePaginas(productos.length) };
+}
+
+/** Cualquier pantalla de catálogo: la general o la de una categoría/subcategoría. */
+export type ListadoCatalogo = Listado | ListadoGeneral;
 
 /** Ruta del listado de una categoría cualquiera (raíz o hija), a partir de su slug. */
 export function rutaDeSlug(slug: string, categorias: readonly Categoria[]): string {

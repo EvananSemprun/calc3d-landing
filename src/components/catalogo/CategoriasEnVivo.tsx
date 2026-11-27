@@ -1,6 +1,6 @@
 import Foto from '@/components/ui/Foto';
 import { fetchCategorias, fetchProductosCompletos } from '@/lib/api';
-import { categoriasDelIndice, listadosDe, raicesConProductos, rutaDeCategoria } from '@/lib/paginacion';
+import { raicesConProductos, rutaDeCategoria } from '@/lib/paginacion';
 import { useEnVivo } from '@/lib/vivo';
 
 interface Entrada {
@@ -9,46 +9,33 @@ interface Entrada {
   n: number;
   /** Foto de portada, derivada del catálogo (ver `portadaDe` en `paginacion.ts`). */
   portada?: { url: string } | null;
-  /** Nombres de las subcategorías, solo en el índice de /tienda/. */
-  hijas?: string[];
 }
 
 /**
- * La lista de categorías, EN VIVO sobre lo horneado.
+ * La lista de categorías de la PORTADA, EN VIVO sobre lo horneado. Sale de
+ * `raicesConProductos`, la misma función del build (sin «Sin categoría»).
  *
- * La usan la portada (`modo="raices"`) y el índice de /tienda/ (`modo="indice"`). Es UNA
- * sola definición con dos variantes de marcado, en vez de dos componentes casi iguales:
- * el día que cambie la tarjeta de categoría se cambia acá y vale para los dos lugares.
- *
- * ⚠️ La diferencia entre los dos modos NO es cosmética: el índice incluye «Sin
- * categoría» y la portada no. Eso lo deciden `categoriasDelIndice` y
- * `raicesConProductos`, las mismas funciones del build.
+ * ⚠️ Hasta el 2026-11-26 también pintaba el índice de /tienda/ (`modo="indice"`, con
+ * «Sin categoría» y las subcategorías). Ese índice se reemplazó por el catálogo general y
+ * el modo se borró; `modo` queda con un solo valor para no tocar la portada.
  *
  * ⚠️ Una categoría aparece cuando gana su primer producto y se va cuando pierde el
  * último, sin reconstruir. Si la API falla, se conserva lo horneado.
  */
 export default function CategoriasEnVivo({
   inicial,
-  modo,
   titulo,
   verTodo = false,
 }: {
   inicial: Entrada[];
-  modo: 'raices' | 'indice';
+  /** El único modo que queda (ver arriba). */
+  modo: 'raices';
   titulo: string;
   verTodo?: boolean;
 }) {
-  // El genérico va EXPLÍCITO: si se infiere, gana el tipo que devuelve `cargar` en el
-  // camino de `raices` —sin `hijas`— y las subcategorías dejan de tipar al leerlas.
   const { datos } = useEnVivo<Entrada[]>(inicial, async () => {
     const [productos, categorias] = await Promise.all([fetchProductosCompletos(), fetchCategorias()]);
-    const base = modo === 'indice' ? categoriasDelIndice(categorias, productos) : raicesConProductos(categorias, productos);
-    if (modo !== 'indice') return base;
-    const listados = listadosDe(categorias, productos);
-    return base.map((c) => ({
-      ...c,
-      hijas: (listados.find((l) => l.cat === c.slug && l.sub === null)?.hijas ?? []).map((h) => h.nombre),
-    }));
+    return raicesConProductos(categorias, productos);
   });
 
   if (datos.length === 0) return null;
@@ -87,9 +74,6 @@ export default function CategoriasEnVivo({
                 <p className="mono dim mt-1 text-sm">
                   {c.n} producto{c.n === 1 ? '' : 's'}
                 </p>
-                {c.hijas && c.hijas.length > 0 && (
-                  <p className="dim mt-2 text-sm">{c.hijas.join(' · ')}</p>
-                )}
                 </div>
               </a>
             </li>

@@ -1,48 +1,57 @@
-// Isla del catálogo de UNA categoría: filtra, ordena y pinta. Recibe los productos de
-// SU página (24, completos, ya renderizados en el HTML) y el ÍNDICE de la categoría
-// entera (lo mínimo de cada producto). Dos modos:
-//  - SIN filtros: manda el paginado estático (la página 2 es un archivo propio).
-//  - CON un filtro activo: la isla filtra el ÍNDICE completo y pagina del lado del
-//    cliente (`?p=`), porque un filtro sobre 24 productos mentiría sobre los otros 976.
+// Isla del catálogo: el GENERAL (`/tienda/`, todos los productos) o el de UNA categoría
+// (`/tienda/<cat>/`, `/tienda/<cat>/<sub>/`). Es la MISMA pantalla en los dos casos
+// (decisión del dueño, 2026-11-26): arriba buscador por nombre, chips de categoría y
+// orden; sin columna lateral, sin botón «Filtros» y sin mínimo de productos.
 //
-// El dominio de los controles (tope de precio, colores) sale SIEMPRE de la categoría
-// entera, nunca de la página: si no, el slider y los chips cambiarían de página en página.
+// Recibe los productos de SU página (24, completos, ya renderizados en el HTML) y el
+// ÍNDICE de todo el listado (lo mínimo de cada producto). Dos modos:
+//  - SIN búsqueda y con el orden por defecto: manda el paginado estático (la página 2
+//    es un archivo propio).
+//  - CON búsqueda u otro orden: la isla trabaja sobre el ÍNDICE completo y pagina del
+//    lado del cliente (`?p=`), porque buscar sobre 24 productos mentiría sobre el resto.
 //
-// La URL refleja los filtros (?col&max&sort&p) y se restauran al cargar. Dos reglas que
+// Los chips son ENLACES (`<a href>`), no estado: la categoría es la ruta, y así Google y
+// el visitante sin JS los siguen. En el cliente se les suman `?q` y `?orden` actuales.
+//
+// La URL refleja la búsqueda (?q&orden&p) y se restaura al cargar. Dos reglas que
 // costaron bugs en el sitio viejo, no reintroducir:
 //  1. NO sincronizar la URL antes de haber restaurado: con el estado aún vacío borraría
 //     los parámetros antes de leerlos. (`listo` lo impide.)
-//  2. Sincronizar SIEMPRE, también cuando no hay resultados: un filtro que no devuelve
+//  2. Sincronizar SIEMPRE, también cuando no hay resultados: una búsqueda que no devuelve
 //     nada igual tiene que quedar en el link. (No hay `return` temprano entre medio.)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { InfoApi } from '@/lib/api';
+import { fetchCategorias, fetchProductosCompletos } from '@/lib/api';
 import {
-  filtrar,
-  filtrosDesdeUrl,
-  filtrosIniciales,
-  hayFiltros,
+  aplicar,
+  ESTADO_INICIAL,
+  estadoDesdeUrl,
+  hayBusqueda,
+  hrefConBusqueda,
+  ORDENES,
   sincronizarUrl,
-  topePrecio,
-  valeLaPenaFiltrar,
-  coloresDe,
-  type ColorFiltro,
-  type Filtros as EstadoFiltros,
+  vistaDeListado,
+  type EstadoCatalogo,
+  type Orden,
 } from '@/lib/catalogo';
 import {
   conPagina,
-  indiceDeCategoria,
+  listadoGeneral,
   listadosDe,
   paginaDe,
   paginaDesdeUrl,
+  raicesConProductos,
+  rutaDeCategoria,
+  RUTA_GENERAL,
   totalDePaginas,
   type EntradaIndice,
 } from '@/lib/paginacion';
 import type { ProductoVitrina } from '@/lib/producto';
 import { useEnVivo } from '@/lib/vivo';
-import { fetchCategorias, fetchProductosCompletos } from '@/lib/api';
-import Filtros from './Filtros';
 import Paginacion from './Paginacion';
 import TarjetaIndice from './TarjetaIndice';
 import TarjetaProducto from './TarjetaProducto';
@@ -57,205 +66,214 @@ import TarjetaProducto from './TarjetaProducto';
  * cuando la red se degrada la foto pasa a ser candidata, que es justo el caso que hay
  * que cuidar. Cuesta poco y cubre el caso malo.
  *
- * ⚠️ Solo aplica a la grilla ESTÁTICA (la del HTML del build, sin filtros). La filtrada
- * (`TarjetaIndice`) solo existe después de que el visitante toque un filtro: nunca es el
- * primer pintado, así que ahí funden todas.
+ * ⚠️ Solo aplica a la grilla ESTÁTICA (la del HTML del build, sin búsqueda). La de
+ * resultados (`TarjetaIndice`) solo existe después de que el visitante escriba u ordene:
+ * nunca es el primer pintado, así que ahí funden todas.
  */
 const COLUMNAS_PRIMERA_FILA = 3;
 
+/** Una categoría raíz para los chips. */
+export interface Raiz {
+  slug: string;
+  nombre: string;
+}
+
 interface Props {
-  /** Los productos de ESTA página (completos). */
+  /** Los productos de ESTA página (completos), ya en orden «Destacados». */
   productos: ProductoVitrina[];
-  /** Lo mínimo de TODOS los productos de la categoría. */
+  /** Lo mínimo de TODOS los productos del listado (el general o la categoría). */
   indice: EntradaIndice[];
-  /** Colores de la categoría entera como [nombre, hex] (el índice solo trae nombres). */
-  colores: ColorFiltro[];
+  /** Las categorías raíz con productos: los chips. */
+  raices: Raiz[];
   info: InfoApi;
-  cat: string;
+  /** null = el catálogo general. */
+  cat: string | null;
   sub: string | null;
   pagina: number;
   paginas: number;
 }
 
+// El select de la marca: caja oscura redondeada, lista navy con el elegido en amarillo.
+const DISPARADOR =
+  'shop-orden h-11 w-full rounded-xl border-border bg-ink-900/60 px-3.5 data-[size=default]:h-11 dark:bg-ink-900/60';
+const LISTA = 'z-[200] rounded-xl border-border bg-ink-700';
+const ITEM = 'rounded-lg focus:bg-ink-600 data-[state=checked]:font-semibold data-[state=checked]:text-primary';
+
 /**
  * ⚠️ **El catálogo es REACTIVO sobre lo horneado** (2026-11-08, decisión del dueño).
  *
  * El HTML trae el catálogo del último build —por eso Google y WhatsApp lo leen— y al
- * montar el navegador vuelve a preguntarle a la API y rederiva el listado de ESTA
- * categoría con las MISMAS funciones puras que usó el build (`listadosDe`, `paginaDe`,
- * `indiceDeCategoria`, `coloresDe`). Prender, apagar o repreciar un producto se ve sin
- * reconstruir el sitio.
+ * montar el navegador vuelve a preguntarle a la API y rederiva el listado con las MISMAS
+ * funciones puras que usó el build (`listadoGeneral`, `listadosDe`, `vistaDeListado`,
+ * `raicesConProductos`). Prender, apagar o repreciar un producto se ve sin reconstruir.
  *
  * ⚠️ Rederivar con las mismas funciones no es prolijidad: si el navegador listara por su
  * cuenta, el día que cambie la regla de qué entra en una categoría, el sitio mostraría
  * una cosa recién construido y otra un minuto después.
  *
- * ⚠️ Si la API no contesta, se queda lo horneado y se avisa. No se vacía la pantalla.
+ * ⚠️ Si la API no contesta, se queda lo horneado. No se vacía la pantalla.
  */
-export default function Catalogo({ productos, indice, colores, info, cat, sub, pagina, paginas }: Props) {
+export default function Catalogo({ productos, indice, raices, info, cat, sub, pagina, paginas }: Props) {
   const horneado = useMemo(
-    () => ({ productos, indice, colores, paginas }),
-    [productos, indice, colores, paginas],
+    () => ({ productos, indice, paginas, raices }),
+    [productos, indice, paginas, raices],
   );
-  const { datos: vivo, error: apiCaida } = useEnVivo(horneado, async () => {
+  const { datos: vivo } = useEnVivo(horneado, async () => {
     const [todos, categorias] = await Promise.all([fetchProductosCompletos(), fetchCategorias()]);
-    const listado = listadosDe(categorias, todos).find((l) => l.cat === cat && l.sub === sub);
+    const raicesVivas = raicesConProductos(categorias, todos).map(({ slug, nombre }) => ({ slug, nombre }));
+    const listado =
+      cat === null ? listadoGeneral(todos) : listadosDe(categorias, todos).find((l) => l.cat === cat && l.sub === sub);
     // ⚠️ Sin listado, la categoría se quedó SIN productos (listadosDe no devuelve las
     // vacías). Se muestra vacía, NO lo horneado: conservarlo seguiría mostrando un
     // producto que el dueño acaba de apagar, que es justo lo que esto viene a arreglar.
     // Una caída de la API es otra cosa: ahí el fetch lanza y se conserva lo horneado.
-    if (!listado) return { productos: [], indice: [], colores: [], paginas: 1 };
-    return {
-      productos: paginaDe(listado.productos, pagina),
-      indice: indiceDeCategoria(listado.productos),
-      colores: coloresDe(listado.productos),
-      paginas: listado.paginas,
-    };
+    if (!listado) return { productos: [], indice: [], paginas: 1, raices: raicesVivas };
+    return { ...vistaDeListado(listado.productos, pagina), paginas: listado.paginas, raices: raicesVivas };
   });
-  const tope = useMemo(() => topePrecio(vivo.indice), [vivo.indice]);
-  const datos = useMemo(() => ({ colores: vivo.colores, tope }), [vivo.colores, tope]);
 
-  // El primer render (servidor Y cliente) usa los filtros por defecto: así el HTML
-  // hidrata sin discrepancias. La URL se aplica justo después, en el efecto.
-  const [filtros, setFiltros] = useState<EstadoFiltros>(() => filtrosIniciales(tope));
+  // El primer render (servidor Y cliente) usa el estado por defecto: así el HTML hidrata
+  // sin discrepancias. La URL se aplica justo después, en el efecto.
+  const [estado, setEstado] = useState<EstadoCatalogo>(ESTADO_INICIAL);
   const [pag, setPag] = useState(1);
   const [listo, setListo] = useState(false);
-  const [panelAbierto, setPanelAbierto] = useState(false);
   // La entrada escalonada es UN momento por página: solo la primera grilla estática la
-  // lleva. Al activar un filtro ese <div> se desmonta (el ref recibe null) y, si se
-  // limpia, vuelve a montarse SIN la clase. Mientras viva el primero la conserva, para
-  // no cortar la animación en un re-render.
+  // lleva. Al buscar ese <div> se desmonta (el ref recibe null) y, si se limpia, vuelve a
+  // montarse SIN la clase. Mientras viva el primero la conserva, para no cortar la
+  // animación en un re-render.
   const yaEntro = useRef(false);
   const marcarSalida = useCallback((nodo: HTMLDivElement | null) => {
     if (nodo === null) yaEntro.current = true;
   }, []);
 
-  // Sobre el índice de TODA la categoría, nunca sobre `productos` (la página de 24).
-  const conFiltros = valeLaPenaFiltrar(indice);
+  const activo = hayBusqueda(estado);
 
-  const activo = hayFiltros(filtros, tope);
-
-  // Restaurar desde la URL (vista compartible). Un valor que ya no existe se ignora.
-  // Sin panel no hay con qué limpiar: un enlace viejo con `?col&max` NO se aplica (la URL
-  // se limpia sola en el efecto de abajo). Igual se marca `listo`, o la URL nunca se sincroniza.
+  // Restaurar desde la URL (vista compartible). Un `orden` que no existe se ignora.
   useEffect(() => {
-    const restaurados = conFiltros ? filtrosDesdeUrl(window.location.search, datos) : filtrosIniciales(datos.tope);
-    setFiltros(restaurados);
-    setPag(hayFiltros(restaurados, datos.tope) ? paginaDesdeUrl(window.location.search) : 1);
+    const restaurado = estadoDesdeUrl(window.location.search);
+    setEstado(restaurado);
+    setPag(hayBusqueda(restaurado) ? paginaDesdeUrl(window.location.search) : 1);
     setListo(true);
-  }, [datos, conFiltros]);
+  }, []);
 
-  const filtrados = useMemo(
-    () => (activo ? filtrar(vivo.indice, filtros) : []),
-    [activo, vivo.indice, filtros],
-  );
-  const totalFiltrado = totalDePaginas(filtrados.length);
+  // La búsqueda se aplica mientras se escribe: el índice ya está en memoria.
+  const resultados = useMemo(() => (activo ? aplicar(vivo.indice, estado) : []), [activo, vivo.indice, estado]);
+  const totalResultados = totalDePaginas(resultados.length);
   // Si la página guardada en el enlace ya no existe (el catálogo cambió), se acota.
-  const pagCliente = Math.min(pag, totalFiltrado);
+  const pagCliente = Math.min(pag, totalResultados);
 
   // La URL refleja SIEMPRE lo que se ve. Solo después de restaurar (regla 1).
   useEffect(() => {
     if (!listo) return;
-    const nueva = conPagina(sincronizarUrl(window.location.href, filtros, tope), activo ? pagCliente : 1);
+    const nueva = conPagina(sincronizarUrl(window.location.href, estado), activo ? pagCliente : 1);
     // ⚠️ Se REUSA `window.history.state`, nunca `null`. En esa entrada vive el estado del
     // router de `astro:transitions` (`{index, scrollX, scrollY}`), y su `onPopState`
     // arranca con `if (ev.state === null) return`: pisarlo con `null` deja la entrada
     // muda, así que al tocar ATRÁS la barra de direcciones cambia y la pantalla NO.
     if (nueva !== window.location.href) window.history.replaceState(window.history.state, '', nueva);
-  }, [filtros, listo, tope, activo, pagCliente]);
+  }, [estado, listo, activo, pagCliente]);
 
-  const cambiar = useCallback(
-    (cambio: Partial<EstadoFiltros> | ((actual: EstadoFiltros) => Partial<EstadoFiltros>)) => {
-      setFiltros((f) => ({ ...f, ...(typeof cambio === 'function' ? cambio(f) : cambio) }));
-      setPag(1); // otro filtro, otro resultado: se vuelve a la primera
-    },
-    [],
-  );
-  const limpiar = useCallback(() => {
-    setFiltros(filtrosIniciales(tope));
+  const buscar = useCallback((q: string) => {
+    setEstado((e) => ({ ...e, q }));
+    setPag(1); // otra búsqueda, otro resultado: se vuelve a la primera
+  }, []);
+  const cambiarOrden = useCallback((orden: string) => {
+    setEstado((e) => ({ ...e, orden: orden as Orden }));
     setPag(1);
-  }, [tope]);
+  }, []);
+  const limpiarBusqueda = useCallback(() => buscar(''), [buscar]);
   const irAPagina = useCallback((n: number) => {
     setPag(n);
     document.getElementById('shopGrid')?.scrollIntoView({ block: 'start' });
   }, []);
 
-  const total = activo ? filtrados.length : vivo.indice.length;
-  const visiblesCliente = activo ? paginaDe(filtrados, pagCliente) : [];
+  const total = activo ? resultados.length : vivo.indice.length;
+  const visiblesCliente = activo ? paginaDe(resultados, pagCliente) : [];
+  const etiquetaOrden = ORDENES.find((o) => o.valor === estado.orden)?.etiqueta ?? ORDENES[0].etiqueta;
+  // En una subcategoría el chip activo es su madre (`cat`). En «Sin categoría» no hay
+  // chip propio (no es una categoría del negocio), así que no se marca ninguno.
+  const chips = [{ ruta: RUTA_GENERAL, nombre: 'Todas', activo: cat === null }].concat(
+    vivo.raices.map((r) => ({ ruta: rutaDeCategoria(r.slug), nombre: r.nombre, activo: r.slug === cat })),
+  );
 
   return (
-    // `grid-cols-1` anula la columna de 250px de `.shop-layout`: esa clase vive en
-    // `@layer components` y las utilidades de Tailwind le ganan por orden de capas.
-    <div className={`container shop-layout${conFiltros ? '' : ' grid-cols-1'}`}>
-      {conFiltros && (
-        <aside className={`filters${panelAbierto ? ' open' : ''}`} id="filters" aria-label="Filtros del catálogo">
-          <Filtros
-            filtros={filtros}
-            colores={colores}
-            tope={tope}
-            onCambio={cambiar}
-            onLimpiar={limpiar}
-            onCerrar={() => setPanelAbierto(false)}
+    <div className="container">
+      <div className="shop-toolbar">
+        <div className="shop-buscar">
+          <Search className="shop-buscar-icono" aria-hidden="true" size={18} />
+          <Input
+            type="search"
+            aria-label="Buscar en el catálogo"
+            placeholder="Buscar por nombre…"
+            autoComplete="off"
+            value={estado.q}
+            onChange={(ev) => buscar(ev.target.value)}
+            className="h-11 rounded-xl border-border bg-ink-900/60 pl-10 dark:bg-ink-900/60"
           />
-        </aside>
-      )}
-
-      <div className="shop-main">
-        <div className="shop-toolbar">
-          {conFiltros && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="filters-toggle h-10 border-[var(--card-line-strong)] bg-transparent px-[18px] shadow-none dark:bg-transparent"
-              aria-expanded={panelAbierto}
-              aria-controls="filters"
-              onClick={() => setPanelAbierto((a) => !a)}
-            >
-              <SlidersHorizontal aria-hidden="true" /> Filtros
-            </Button>
-          )}
-          <span className="result-count mono dim" role="status" aria-live="polite">
-            {total} producto{total === 1 ? '' : 's'}
-          </span>
         </div>
 
-        {!activo ? (
-          <>
-            <div
-              ref={marcarSalida}
-              className={`grid shop-grid${yaEntro.current ? '' : ' entrada-grid'}`}
-              id="shopGrid"
+        <nav className="chip-row" aria-label="Categorías">
+          {chips.map((c) => (
+            <a
+              key={c.ruta}
+              className="chip"
+              href={hrefConBusqueda(c.ruta, estado)}
+              aria-current={c.activo ? 'page' : undefined}
             >
-              {vivo.productos.map((p, i) => (
-                <TarjetaProducto
-                  key={p.id}
-                  producto={p}
-                  tasa={info.rate}
-                  prioridad={i < COLUMNAS_PRIMERA_FILA}
-                />
+              {c.nombre}
+            </a>
+          ))}
+        </nav>
+
+        <div className="shop-orden-caja">
+          <Select value={estado.orden} onValueChange={cambiarOrden}>
+            <SelectTrigger className={DISPARADOR} aria-label="Ordenar">
+              <SelectValue>{etiquetaOrden}</SelectValue>
+            </SelectTrigger>
+            <SelectContent position="popper" className={LISTA}>
+              {ORDENES.map((o) => (
+                <SelectItem key={o.valor} value={o.valor} className={ITEM}>
+                  {o.etiqueta}
+                </SelectItem>
               ))}
-            </div>
-            <Paginacion actual={pagina} total={vivo.paginas} cat={cat} sub={sub} />
-          </>
-        ) : filtrados.length > 0 ? (
-          <>
-            <div className="grid shop-grid" id="shopGrid">
-              {visiblesCliente.map((e) => (
-                <TarjetaIndice key={e.id} entrada={e} tasa={info.rate} />
-              ))}
-            </div>
-            <Paginacion actual={pagCliente} total={totalFiltrado} cat={cat} sub={sub} onIr={irAPagina} />
-          </>
-        ) : (
-          <div className="shop-state" id="shopGrid">
-            <strong>No hay productos con esos filtros.</strong>
-            <Button type="button" className="mt-3.5 h-10 px-[18px]" onClick={limpiar}>
-              Limpiar filtros
-            </Button>
-          </div>
-        )}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
+
+      <p className="result-count mono dim" role="status" aria-live="polite">
+        {total} producto{total === 1 ? '' : 's'}
+      </p>
+
+      {!activo ? (
+        <>
+          <div
+            ref={marcarSalida}
+            className={`grid shop-grid${yaEntro.current ? '' : ' entrada-grid'}`}
+            id="shopGrid"
+          >
+            {vivo.productos.map((p, i) => (
+              <TarjetaProducto key={p.id} producto={p} tasa={info.rate} prioridad={i < COLUMNAS_PRIMERA_FILA} />
+            ))}
+          </div>
+          <Paginacion actual={pagina} total={vivo.paginas} cat={cat} sub={sub} />
+        </>
+      ) : resultados.length > 0 ? (
+        <>
+          <div className="grid shop-grid" id="shopGrid">
+            {visiblesCliente.map((e) => (
+              <TarjetaIndice key={e.id} entrada={e} tasa={info.rate} />
+            ))}
+          </div>
+          <Paginacion actual={pagCliente} total={totalResultados} cat={cat} sub={sub} onIr={irAPagina} />
+        </>
+      ) : (
+        <div className="shop-state" id="shopGrid">
+          <strong>No encontramos productos con esa búsqueda.</strong>
+          <Button type="button" className="mt-3.5 h-10 px-[18px]" onClick={limpiarBusqueda}>
+            Limpiar búsqueda
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

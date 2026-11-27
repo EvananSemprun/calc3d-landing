@@ -1,172 +1,201 @@
 import { describe, expect, it } from 'vitest';
 import { adapt, type ProductoApi } from './producto';
-import { indiceDeCategoria } from './paginacion';
 import * as catalogo from './catalogo';
 import {
-  coloresDe,
-  filtrar,
-  filtrosDesdeUrl,
-  filtrosIniciales,
+  aplicar,
+  ESTADO_INICIAL,
+  estadoDesdeUrl,
+  filtrarPorNombre,
+  hayBusqueda,
+  hrefConBusqueda,
+  ORDENES,
+  ordenar,
   sincronizarUrl,
-  topePrecio,
-  MINIMO_PARA_FILTRAR,
-  valeLaPenaFiltrar,
+  vistaDeListado,
 } from './catalogo';
-import type { EntradaIndice } from './paginacion';
+import { POR_PAGINA } from './paginacion';
 
 const prod = (slug: string, extra: Partial<ProductoApi> = {}) =>
   adapt({ slug, name: slug, priceUsd: 10, minQty: 1, ...extra });
 
-const productos = [
-  prod('copa', { priceUsd: 24, material: 'PLA', category: { slug: 'llaveros', name: 'Llaveros' }, colors: [{ value: 'Rojo', swatchHex: '#f00' }] }),
-  prod('qr', { priceUsd: 9.5, material: ' pla ', category: { slug: 'identificadores', name: 'Identificadores' } }),
-  prod('tag', { priceUsd: 130.2, material: 'PETG', category: { slug: 'identificadores', name: 'Identificadores' }, colors: [{ value: 'Negro', swatchHex: '#111' }, { value: 'Rojo', swatchHex: '#f00' }] }),
-  prod('ana', { priceUsd: 5, category: { slug: 'llaveros', name: 'Llaveros' } }),
-];
+const conNombre = (id: string, name: string, price = 10, badge: string | null = null) => ({ id, name, price, badge });
 
-describe('listas que salen de los productos reales', () => {
-  it('los colores salen una sola vez cada uno', () => {
-    expect(coloresDe(productos)).toEqual([
-      ['Rojo', '#f00'],
-      ['Negro', '#111'],
-    ]);
+describe('buscador por nombre', () => {
+  const lista = [
+    conNombre('corazon', 'Llavero Corazón'),
+    conNombre('arbol', 'Árbol de Navidad con nombres'),
+    conNombre('soporte', 'Soporte de celular'),
+    conNombre('taza', 'Porta TAZA'),
+  ];
+  const ids = (q: string) => filtrarPorNombre(lista, q).map((p) => p.id);
+
+  it('no distingue tildes en ninguno de los dos lados', () => {
+    expect(ids('corazon')).toEqual(['corazon']);
+    expect(ids('arbol')).toEqual(['arbol']);
+    expect(ids('ÁRBOL')).toEqual(['arbol']);
+    expect(ids('corazón')).toEqual(['corazon']);
   });
 
-  it('el tope del precio es 120 como mínimo y sube con el producto más caro', () => {
-    expect(topePrecio([prod('a', { priceUsd: 3 })])).toBe(120);
-    expect(topePrecio(productos)).toBe(131);
+  it('no distingue mayúsculas', () => {
+    expect(ids('taza')).toEqual(['taza']);
+    expect(ids('LLAVERO')).toEqual(['corazon']);
   });
 
-  it('el tope del precio y los colores salen del índice de la CATEGORÍA, no de la página', () => {
-    const identificadores = productos.filter((p) => p.cat === 'identificadores');
-    const idx = indiceDeCategoria(identificadores);
-    // El tope se calcula sobre la categoría entera, aunque la página 1 no traiga el más caro.
-    expect(topePrecio(idx)).toBe(131);
-    expect(topePrecio(idx.slice(0, 1))).toBe(120);
-    expect(coloresDe(identificadores)).toEqual([['Negro', '#111'], ['Rojo', '#f00']]);
+  it('con varias palabras exige TODAS, en cualquier orden', () => {
+    expect(ids('navidad arbol')).toEqual(['arbol']);
+    expect(ids('arbol taza')).toEqual([]);
+  });
+
+  it('las palabras de relleno no se exigen, como en el buscador de la portada', () => {
+    // «de» no está en «Porta TAZA», pero no cuenta: alcanza con «celular».
+    expect(ids('soporte de celular')).toEqual(['soporte']);
+  });
+
+  it('busca por pedazo de palabra (se escribe y filtra en el acto)', () => {
+    expect(ids('llav')).toEqual(['corazon']);
+  });
+
+  it('una consulta vacía o de puros signos devuelve todo, sin mutar', () => {
+    expect(ids('')).toEqual(['corazon', 'arbol', 'soporte', 'taza']);
+    expect(ids('   ')).toHaveLength(4);
+    expect(ids(' ¿? ')).toHaveLength(4);
+    expect(filtrarPorNombre(lista, '')).not.toBe(lista);
+  });
+
+  it('mira el NOMBRE, no otra cosa', () => {
+    expect(ids('navidad')).toEqual(['arbol']);
+    expect(ids('arbol-que-no-existe')).toEqual([]);
   });
 });
 
-describe('filtrar', () => {
-  const base = filtrosIniciales(131);
+describe('orden', () => {
+  const lista = [
+    conNombre('a', 'a', 10),
+    conNombre('b', 'b', 5, 'Oferta'),
+    conNombre('c', 'c', 10),
+    conNombre('d', 'd', 5),
+    conNombre('e', 'e', 20, 'Nuevo'),
+  ];
+  const ids = (orden: catalogo.Orden) => ordenar(lista, orden).map((p) => p.id);
 
-  it('sin filtros devuelve todo en el orden de la API', () => {
-    expect(filtrar(productos, base).map((p) => p.id)).toEqual(['copa', 'qr', 'tag', 'ana']);
+  it('los órdenes son los tres que pidió el dueño, con Destacados primero', () => {
+    expect(ORDENES.map((o) => [o.valor, o.etiqueta])).toEqual([
+      ['destacados', 'Destacados'],
+      ['precio-asc', 'Precio menor'],
+      ['precio-desc', 'Precio mayor'],
+    ]);
+    expect(ESTADO_INICIAL).toEqual({ q: '', orden: 'destacados' });
   });
 
-  it('ya no existe el filtro de categoría: la categoría es la ruta', () => {
-    expect(Object.keys(base)).not.toContain('cat');
-    // Un `cat` colado se ignora: no recorta nada.
-    expect(filtrar(productos, { ...base, cat: 'llaveros' } as never).map((p) => p.id)).toEqual(['copa', 'qr', 'tag', 'ana']);
+  it('destacados = primero los que tienen insignia, después el resto, estable', () => {
+    expect(ids('destacados')).toEqual(['b', 'e', 'a', 'c', 'd']);
   });
 
-  it('ya no existe el filtro de material', () => {
-    expect(Object.keys(base)).not.toContain('materials');
-    expect('materialesDe' in catalogo).toBe(false);
-    expect(filtrar(productos, { ...base, materials: ['pla'] } as never).map((p) => p.id)).toEqual(['copa', 'qr', 'tag', 'ana']);
+  it('precio menor y mayor son estables ante un empate (manda el orden de entrada)', () => {
+    expect(ids('precio-asc')).toEqual(['b', 'd', 'a', 'c', 'e']);
+    expect(ids('precio-desc')).toEqual(['e', 'a', 'c', 'b', 'd']);
   });
 
-  it('filtra igual sobre el índice liviano que sobre los productos completos', () => {
-    const idx = indiceDeCategoria(productos);
-    const f = { ...base, colors: ['Rojo'], sort: 'price-desc' as const };
-    expect(filtrar(idx, f).map((e) => e.id)).toEqual(filtrar(productos, f).map((p) => p.id));
+  it('no muta la lista original', () => {
+    ordenar(lista, 'precio-asc');
+    expect(lista.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 
-  it('color: basta con que el producto tenga alguno de los elegidos', () => {
-    expect(filtrar(productos, { ...base, colors: ['Negro'] }).map((p) => p.id)).toEqual(['tag']);
-    expect(filtrar(productos, { ...base, colors: ['Rojo'] }).map((p) => p.id)).toEqual(['copa', 'tag']);
+  it('aplicar = buscar y después ordenar', () => {
+    const r = aplicar(
+      [conNombre('x', 'Taza grande', 30), conNombre('y', 'Llavero', 1), conNombre('z', 'Taza chica', 3)],
+      { q: 'taza', orden: 'precio-asc' },
+    );
+    expect(r.map((p) => p.id)).toEqual(['z', 'x']);
+  });
+});
+
+describe('hayBusqueda', () => {
+  it('lo por defecto no es una búsqueda (se ve la página estática del build)', () => {
+    expect(hayBusqueda(ESTADO_INICIAL)).toBe(false);
+    expect(hayBusqueda({ q: '   ', orden: 'destacados' })).toBe(false);
   });
 
-  it('precio máximo es inclusivo', () => {
-    expect(filtrar(productos, { ...base, maxPrice: 9.5 }).map((p) => p.id)).toEqual(['qr', 'ana']);
-  });
-
-  it('ordena por precio y por nombre sin mutar el original', () => {
-    expect(filtrar(productos, { ...base, sort: 'price-asc' }).map((p) => p.id)).toEqual(['ana', 'qr', 'copa', 'tag']);
-    expect(filtrar(productos, { ...base, sort: 'price-desc' }).map((p) => p.id)).toEqual(['tag', 'copa', 'qr', 'ana']);
-    expect(filtrar(productos, { ...base, sort: 'name' }).map((p) => p.id)).toEqual(['ana', 'copa', 'qr', 'tag']);
-    expect(productos.map((p) => p.id)).toEqual(['copa', 'qr', 'tag', 'ana']);
+  it('escribir algo u ordenar distinto, sí', () => {
+    expect(hayBusqueda({ q: 'taza', orden: 'destacados' })).toBe(true);
+    expect(hayBusqueda({ q: '', orden: 'precio-asc' })).toBe(true);
   });
 });
 
 describe('URL compartible', () => {
-  const ctx = {
-    colores: coloresDe(productos),
-    tope: 131,
-  };
-
-  it('restaura todos los filtros', () => {
-    const f = filtrosDesdeUrl('?col=Rojo&max=50&sort=price-asc', ctx);
-    expect(f).toEqual({ colors: ['Rojo'], maxPrice: 50, sort: 'price-asc' });
+  it('restaura la búsqueda y el orden', () => {
+    expect(estadoDesdeUrl('?q=taza%20roja&orden=precio-desc')).toEqual({ q: 'taza roja', orden: 'precio-desc' });
   });
 
-  it('acepta las comas escapadas (%2C) que escribe sincronizarUrl', () => {
-    expect(filtrosDesdeUrl('?col=Rojo%2CNegro', ctx).colors).toEqual(['Rojo', 'Negro']);
+  it('un orden desconocido se ignora, sin romper', () => {
+    expect(estadoDesdeUrl('?orden=raro')).toEqual(ESTADO_INICIAL);
+    expect(estadoDesdeUrl('?orden=name')).toEqual(ESTADO_INICIAL);
   });
 
-  it('cat y mat de enlaces viejos se ignoran, sin romper', () => {
-    expect(filtrosDesdeUrl('?cat=llaveros&mat=pla', ctx)).toEqual(filtrosIniciales(131));
+  it('los parámetros de los filtros viejos se ignoran', () => {
+    expect(estadoDesdeUrl('?col=Rojo&max=5&sort=price-asc&cat=x&mat=pla')).toEqual(ESTADO_INICIAL);
   });
 
-  it('ignora lo que ya no existe en el catálogo, sin romper', () => {
-    const f = filtrosDesdeUrl('?col=Verde,Rojo&max=999&sort=raro', ctx);
-    expect(f).toEqual({ ...filtrosIniciales(131), colors: ['Rojo'] });
+  it('sin parámetros, el estado inicial', () => {
+    expect(estadoDesdeUrl('')).toEqual(ESTADO_INICIAL);
   });
 
-  it('un max inválido (0, negativo, texto) se ignora', () => {
-    expect(filtrosDesdeUrl('?max=0', ctx).maxPrice).toBe(131);
-    expect(filtrosDesdeUrl('?max=-3', ctx).maxPrice).toBe(131);
-    expect(filtrosDesdeUrl('?max=abc', ctx).maxPrice).toBe(131);
-  });
-
-  it('sin parámetros devuelve los iniciales', () => {
-    expect(filtrosDesdeUrl('', ctx)).toEqual(filtrosIniciales(131));
-  });
-
-  it('sincronizarUrl no escribe los valores por defecto, y no toca lo que ya no es suyo', () => {
-    expect(sincronizarUrl('http://x/tienda/llaveros/?col=Rojo&max=5&sort=name', filtrosIniciales(131), 131)).toBe('http://x/tienda/llaveros/');
+  it('sincronizarUrl no escribe lo por defecto (q vacía, destacados)', () => {
+    expect(sincronizarUrl('http://x/tienda/?q=a&orden=precio-asc', ESTADO_INICIAL)).toBe('http://x/tienda/');
+    expect(sincronizarUrl('http://x/tienda/', { q: '  ', orden: 'destacados' })).toBe('http://x/tienda/');
   });
 
   it('sincronizarUrl escribe lo activo y respeta lo ajeno (hash, otros params)', () => {
-    const url = sincronizarUrl(
-      'http://x/tienda/llaveros/?utm=1#abajo',
-      { colors: ['Rojo'], maxPrice: 50, sort: 'price-asc' },
-      131,
-    );
-    const u = new URL(url);
+    const u = new URL(sincronizarUrl('http://x/tienda/llaveros/?utm=1&p=2#abajo', { q: 'taza', orden: 'precio-asc' }));
     expect(u.pathname).toBe('/tienda/llaveros/');
     expect(u.searchParams.get('utm')).toBe('1');
-    expect(u.searchParams.has('cat')).toBe(false);
-    expect(u.searchParams.has('mat')).toBe(false);
-    expect(u.searchParams.get('col')).toBe('Rojo');
-    expect(u.searchParams.get('max')).toBe('50');
-    expect(u.searchParams.get('sort')).toBe('price-asc');
+    expect(u.searchParams.get('p')).toBe('2');
+    expect(u.searchParams.get('q')).toBe('taza');
+    expect(u.searchParams.get('orden')).toBe('precio-asc');
     expect(u.hash).toBe('#abajo');
   });
 
-  it('ida y vuelta: lo que se escribe es lo que se restaura', () => {
-    const f = { colors: ['Negro'], maxPrice: 20, sort: 'name' as const };
-    expect(filtrosDesdeUrl(new URL(sincronizarUrl('http://x/tienda/', f, 131)).search, ctx)).toEqual(f);
+  it('ida y vuelta: lo que se escribe es lo que se restaura (con tildes y espacios)', () => {
+    for (const e of [
+      { q: 'árbol de navidad', orden: 'precio-desc' as const },
+      { q: 'taza', orden: 'destacados' as const },
+      { q: '', orden: 'precio-asc' as const },
+    ]) {
+      expect(estadoDesdeUrl(new URL(sincronizarUrl('http://x/tienda/', e)).search)).toEqual(e);
+    }
+  });
+
+  it('el href de un chip conserva q y orden, y nada más', () => {
+    expect(hrefConBusqueda('/tienda/llaveros/', ESTADO_INICIAL)).toBe('/tienda/llaveros/');
+    expect(hrefConBusqueda('/tienda/', { q: 'taza roja', orden: 'precio-asc' })).toBe('/tienda/?q=taza+roja&orden=precio-asc');
+    expect(hrefConBusqueda('/tienda/x/', { q: '', orden: 'precio-desc' })).toBe('/tienda/x/?orden=precio-desc');
   });
 });
 
-describe('valeLaPenaFiltrar', () => {
-  it('el mínimo es el que decidió el dueño: una fila de tarjetas', () => {
-    expect(MINIMO_PARA_FILTRAR).toBe(6);
+describe('vistaDeListado (lo que pinta la página SIN búsqueda)', () => {
+  const productos = [prod('a'), prod('b', { badge: 'Oferta' }), prod('c')];
+
+  it('la página y el índice salen en orden «Destacados»: el rótulo no miente sin buscar', () => {
+    const v = vistaDeListado(productos, 1);
+    expect(v.productos.map((p) => p.id)).toEqual(['b', 'a', 'c']);
+    expect(v.indice.map((e) => e.id)).toEqual(['b', 'a', 'c']);
   });
 
-  const n = (cuantos: number) =>
-    Array.from({ length: cuantos }, (_, i) => ({ id: `p${i}` }) as EntradaIndice);
-
-  it('con menos del mínimo no se dibujan los filtros', () => {
-    expect(valeLaPenaFiltrar(n(MINIMO_PARA_FILTRAR - 1))).toBe(false);
+  it('pagina DESPUÉS de ordenar, y el índice es de TODO el listado', () => {
+    const muchos = Array.from({ length: POR_PAGINA + 2 }, (_, i) => prod(`p${i}`));
+    muchos.push(prod('estrella', { badge: 'Nuevo' }));
+    const v1 = vistaDeListado(muchos, 1);
+    expect(v1.productos[0]!.id).toBe('estrella');
+    expect(v1.productos).toHaveLength(POR_PAGINA);
+    expect(v1.indice).toHaveLength(POR_PAGINA + 3);
+    expect(vistaDeListado(muchos, 2).productos).toHaveLength(3);
   });
+});
 
-  it('con EXACTAMENTE el mínimo sí se dibujan', () => {
-    expect(valeLaPenaFiltrar(n(MINIMO_PARA_FILTRAR))).toBe(true);
-  });
-
-  it('una categoría vacía no dibuja filtros', () => {
-    expect(valeLaPenaFiltrar([])).toBe(false);
+describe('lo que se borró con los filtros viejos no vuelve', () => {
+  it('ni colores, ni tope de precio, ni mínimo para filtrar', () => {
+    for (const viejo of ['coloresDe', 'topePrecio', 'valeLaPenaFiltrar', 'MINIMO_PARA_FILTRAR', 'filtrosIniciales', 'filtrar']) {
+      expect(catalogo).not.toHaveProperty(viejo);
+    }
   });
 });

@@ -18,14 +18,15 @@ describe('índice de categoría', () => {
   it('trae lo que los controles y el carrito necesitan, y nada más', () => {
     const [e] = indiceDeCategoria([completo]);
     expect(Object.keys(e).sort()).toEqual([
-      'badge', 'colors', 'compareAt', 'desde', 'id', 'image', 'minQty', 'name', 'nuevo', 'price',
+      'badge', 'compareAt', 'desde', 'id', 'image', 'minQty', 'name', 'nuevo', 'price',
       'priceTiers', 'requiresOptions',
     ]);
-    for (const prohibido of ['desc', 'description', 'specs', 'optionGroups', 'images', 'summary']) {
+    // `colors` se sacó con el filtro de color (2026-11-26): su único lector.
+    for (const prohibido of ['desc', 'description', 'specs', 'optionGroups', 'images', 'summary', 'colors']) {
       expect(e).not.toHaveProperty(prohibido);
     }
     expect(e).toEqual({
-      id: 'copa', name: 'copa', price: 24, colors: ['Rojo'], image: completo.image,
+      id: 'copa', name: 'copa', price: 24, image: completo.image,
       priceTiers: [], minQty: 1, requiresOptions: false, badge: null, nuevo: false,
       compareAt: null, desde: false,
     });
@@ -78,9 +79,15 @@ describe('rutas', () => {
     expect(rutaDePagina('llaveros', null, 1)).toBe('/tienda/llaveros/');
     expect(rutaDePagina('llaveros', 'con-logo', 1)).toBe('/tienda/llaveros/con-logo/');
   });
+
+  it('el catálogo general (cat null) es /tienda/ y pagina en /tienda/pagina/<n>/', () => {
+    expect(rutaDePagina(null, null, 1)).toBe('/tienda/');
+    expect(rutaDePagina(null, null, 2)).toBe('/tienda/pagina/2/');
+    expect(rutaDePagina(null, null, 7)).toBe('/tienda/pagina/7/');
+  });
 });
 
-import { SLUG_SIN_CATEGORIA, categoriasDelIndice, raicesConProductos, conPagina, listadosDe, rutasDeListados, paginaDe, paginaDesdeUrl, rutaDeSlug, ventanaDePaginas } from './paginacion';
+import { SLUG_PAGINA, SLUG_SIN_CATEGORIA, listadoGeneral, raicesConProductos, conPagina, listadosDe, rutasDeListados, paginaDe, paginaDesdeUrl, rutaDeSlug, ventanaDePaginas } from './paginacion';
 
 describe('listados por categoría', () => {
   const cats = [
@@ -151,22 +158,63 @@ describe('productos sin categoría', () => {
     expect(raicesConProductos(cats, productos).map((r) => r.slug)).toEqual(['llaveros']);
   });
 
-  it('pero SÍ aparece en el índice de /tienda/, al final', () => {
-    expect(categoriasDelIndice(cats, [en('a', 'llaveros'), en('b')]).map((r) => [r.slug, r.n])).toEqual([
-      ['llaveros', 1],
-      [SLUG_SIN_CATEGORIA, 1],
+  it('pero SÍ se ven en el catálogo general de /tienda/, que los incluye', () => {
+    expect(listadoGeneral([en('a', 'llaveros'), en('b'), en('c', 'borrada')]).productos.map((p) => p.id)).toEqual([
+      'a', 'b', 'c',
     ]);
-  });
-
-  it('sin huérfanos, ni el pie ni el índice tienen "Sin categoría"', () => {
-    const productos = [en('a', 'llaveros')];
-    expect(raicesConProductos(cats, productos)).toHaveLength(1);
-    expect(categoriasDelIndice(cats, productos)).toHaveLength(1);
   });
 
   it('una categoría real con ese slug ROMPE el build, con un mensaje que dice qué hacer', () => {
     const choque = [...cats, { slug: SLUG_SIN_CATEGORIA, nombre: 'Sin categoría', parentSlug: null }];
     expect(() => listadosDe(choque, [en('a', 'llaveros')])).toThrow(/sin-categoria.*Cambiale el enlace/);
+  });
+});
+
+describe('catálogo general', () => {
+  it('lleva TODOS los productos en el orden de la API y se pagina igual que una categoría', () => {
+    const muchos = Array.from({ length: POR_PAGINA * 2 + 1 }, (_, i) => prod(`p${i}`));
+    const g = listadoGeneral(muchos);
+    expect(g.cat).toBeNull();
+    expect(g.sub).toBeNull();
+    expect(g.productos.map((p) => p.id)).toEqual(muchos.map((p) => p.id));
+    expect(g.paginas).toBe(3);
+    expect(listadoGeneral(muchos.slice(0, POR_PAGINA)).paginas).toBe(1);
+  });
+
+  it('sin productos es UNA página vacía (no rompe)', () => {
+    expect(listadoGeneral([])).toEqual({ cat: null, sub: null, productos: [], paginas: 1 });
+  });
+
+  it('no comparte la lista que recibe (rederivarlo no muta el catálogo)', () => {
+    const lista = [prod('a')];
+    expect(listadoGeneral(lista).productos).not.toBe(lista);
+  });
+});
+
+describe('choque con /tienda/pagina/<n>/', () => {
+  const en = (slug: string, cat: string) => prod(slug, { category: { slug: cat, name: cat } });
+
+  it('el segmento reservado es `pagina`, el mismo que arma rutaDePagina', () => {
+    expect(SLUG_PAGINA).toBe('pagina');
+    expect(rutaDePagina(null, null, 2).split('/')[2]).toBe(SLUG_PAGINA);
+  });
+
+  it('una categoría RAÍZ con slug `pagina` ROMPE el build, con un mensaje que dice qué hacer', () => {
+    const cats = [{ slug: SLUG_PAGINA, nombre: 'Página', parentSlug: null }];
+    expect(() => listadosDe(cats, [en('a', SLUG_PAGINA)])).toThrow(/"pagina".*paginado del catálogo.*Cambiale el enlace/);
+  });
+
+  it('una SUBcategoría `pagina` también (una regla, sin casos: como sin-categoria)', () => {
+    const cats = [
+      { slug: 'llaveros', nombre: 'Llaveros', parentSlug: null },
+      { slug: SLUG_PAGINA, nombre: 'Página', parentSlug: 'llaveros' },
+    ];
+    expect(() => listadosDe(cats, [en('a', 'llaveros')])).toThrow(/"pagina"/);
+  });
+
+  it('un slug que solo EMPIEZA con pagina no choca', () => {
+    const cats = [{ slug: 'paginas-web', nombre: 'Páginas', parentSlug: null }];
+    expect(listadosDe(cats, [en('a', 'paginas-web')]).map((l) => l.cat)).toEqual(['paginas-web']);
   });
 });
 
