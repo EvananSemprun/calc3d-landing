@@ -1061,8 +1061,10 @@ del dueño (no reabrir):**
   (la ruta) y la búsqueda.
 - Insignia **«Precio al mayor»** en el cuerpo de LAS DOS tarjetas, junto a
   «Personalizable» (no sobre la foto).
-- **Móvil compacto**: buscador; rótulo + chips en UNA fila que se desliza; contador y
-  selector en la misma fila.
+- **Móvil compacto**: buscador; «Elige tu categoría» como título en UNA línea, ENCIMA, y
+  debajo los chips en una fila que se desliza; contador y selector en la misma fila. ⚠️ El
+  dueño vio el rótulo a la IZQUIERDA de los chips en dos renglones y lo rechazó: va encima,
+  sin partirse (`white-space: nowrap`), a 6 px de los chips.
 
 **Cómo está hecho:**
 - **El estado es `{ q, vista }`** (`Vista = Orden | Solo`, `lib/catalogo.ts`), no `orden` +
@@ -1091,12 +1093,14 @@ del dueño (no reabrir):**
 - **≤560px**: `.chip-row` sin wrap, `overflow-x: auto`, sin barra y `scroll-snap`
   `proximity` (el tratamiento de `.carrusel-pista`); `padding-block: 4px` + margen negativo
   para que el `overflow` no corte el anillo de foco, y sangrado a la derecha hasta el borde
-  para que el chip cortado se vea. El rótulo va a la izquierda de la fila, en dos renglones
-  de 11 px (`max-width: 7em`). En escritorio va encima de los chips.
+  para que el chip cortado se vea. El rótulo va encima en todos los anchos; en ≤560px en una
+  sola línea, a 6 px de los chips (el `gap` de `.shop-categorias`: el padding de 4 px de la
+  fila y su margen negativo se cancelan).
 
 **Medido el 2026-11-27** (Playwright + Chrome 158, `dist/` con las variables de
 producción, `/tienda/`, CSS px desde el tope del documento): el primer producto empieza en
-**622 → 574 a 390×844** (la barra de filtros + contador pasó de 216 a 168 px) y en
+**622 → 598 a 390×844** (la barra de filtros + contador pasó de 216 a 192 px; con el rótulo
+a la izquierda daba 574, pero el dueño lo quiso encima) y en
 **514 → 555 a 1280×800** (escritorio baja 41: el rótulo encima de los chips y el selector
 en la fila del contador). ⚠️ **Lo que queda arriba en el teléfono NO es la barra**: el
 encabezado (kicker + `h1` + el `lead` de 4 renglones) mide 275 px y la cabecera del sitio

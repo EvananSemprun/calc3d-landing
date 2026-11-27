@@ -249,7 +249,7 @@ describe('Catalogo: el selector ordena Y filtra', () => {
     fireEvent.click(await screen.findByRole('option', { name: opcion }));
   }
 
-  it('encima de los chips dice «Elige tu categoría», y es el nombre de la fila', () => {
+  it('el rótulo «Elige tu categoría» se muestra y es el nombre accesible de la fila de chips', () => {
     montar();
     expect(screen.getByText('Elige tu categoría')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Elige tu categoría' })).toBeInTheDocument();

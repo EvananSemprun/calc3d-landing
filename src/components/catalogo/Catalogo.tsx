@@ -181,7 +181,8 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
 
   const activo = hayBusqueda(estado);
 
-  // Restaurar desde la URL (vista compartible). Un `orden` que no existe se ignora.
+  // Restaurar desde la URL (vista compartible). Un `orden` o un `solo` que no existen se
+  // ignoran; si vienen los dos, gana `solo` (`estadoDesdeUrl`).
   useEffect(() => {
     const restaurado = estadoDesdeUrl(window.location.search);
     setEstado(restaurado);
