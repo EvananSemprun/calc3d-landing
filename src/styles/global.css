@@ -1053,8 +1053,6 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     font-size: 14px;
   }
   .pdp-unit .price-alt-inline { color: var(--text-dim); font-weight: 400; }
-  /* El aviso de mayoreo va en el color de marca: es una buena noticia, no una nota al pie. */
-  .pdp-mayoreo { color: var(--yellow); font-weight: 600; }
   /* El aviso de que la pieza entró al pedido, con el camino para verlo. */
   .cart-row-unit { font-weight: 400; }
   .cart-seguir {
@@ -1135,6 +1133,15 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   }
   .pdp-tiers td { color: var(--text-dim); }
   .pdp-tiers td.dim { text-align: right; color: var(--yellow); }
+  /* Aire a los costados para que el fondo de la fila resaltada no quede pegado al texto.
+     Va en TODAS las filas: con padding solo en la resaltada, su texto no alinearía con el
+     de las otras columnas. */
+  .pdp-tiers th:first-child { padding-left: 10px; }
+  .pdp-tiers td:last-child { padding-right: 10px; }
+  /* La fila del tramo que se está cobrando (`aria-current`): de ahí sale el «Ahorras N %»
+     del unitario. El descuento conserva su amarillo. */
+  .pdp-tiers tr.on th, .pdp-tiers tr.on td { background: rgba(255, 195, 0, 0.08); }
+  .pdp-tiers tr.on th, .pdp-tiers tr.on td:not(.dim) { color: var(--text); }
 
   .pdp-custom {
     display: flex;
@@ -1189,13 +1196,6 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   }
 
   .pdp-buy { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
-  .pdp-total {
-    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-    font-size: 13px;
-    color: var(--text-dim);
-    margin: 10px 0 0;
-  }
-  .pdp-total strong { color: var(--text); font-weight: 600; font-size: 15px; }
   .qty { display: inline-flex; align-items: center; gap: 8px; }
   .qty button {
     width: 32px;
@@ -1238,23 +1238,6 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   .qty-aviso { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--yellow); }
 
   .pdp-desc { color: var(--text-dim); white-space: pre-wrap; }
-  .pdp-specs-title { font-size: 20px; margin-top: 10px; }
-  .pdp-specs { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  .pdp-specs th, .pdp-specs td {
-    text-align: left;
-    padding: 11px 0;
-    border-bottom: 1px solid var(--card-line);
-    font-size: 15px;
-  }
-  .pdp-specs th {
-    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-    font-size: 12px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-dim);
-    font-weight: 400;
-    width: 40%;
-  }
   .pdp-related { padding-top: clamp(40px, 5vw, 64px); }
 
   /* ---------- El esqueleto de la ficha (`ficha/EsqueletoFicha.tsx`) ----------
@@ -1326,6 +1309,27 @@ html[data-bl-navegando] { scroll-behavior: auto; }
 
   @media (max-width: 900px) {
     .pdp { grid-template-columns: 1fr; }
+
+    /* En una columna, lo que se PIDE va centrado (2026-11-26): insignias, título,
+       categoría, precio, unitario, tramos, opciones, personalización, compra y avisos.
+       El centrado de texto se hereda de `.pdp-info`; los flex se centran aparte. */
+    .pdp-info { text-align: center; }
+    .pdp-badges,
+    .pdp-facts,
+    .pdp-opts,
+    .pdp-buy { justify-content: center; }
+    .pdp-tiers th,
+    .pdp-tiers td,
+    .pdp-tiers td.dim { text-align: center; }
+    .pdp-custom-foto,
+    .pdp-custom-preview { align-self: center; }
+    /* El campo ocupa todo el ancho (ya lo hace) y se escribe desde la izquierda. */
+    .pdp-custom textarea { text-align: left; }
+
+    /* ⚠️ La descripción larga queda a la IZQUIERDA (decisión del dueño): un párrafo
+       centrado de varias líneas no se lee. */
+    .pdp-lead,
+    .pdp-desc { text-align: left; }
   }
 }
 

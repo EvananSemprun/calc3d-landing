@@ -984,22 +984,44 @@ con «Nuevo» — `TarjetaIndice` leía `e.nuevo` y el índice no lo llevaba, as
 `undefined`. **Todo test de insignia cubre las dos** (`insignias.spec.tsx`), porque cubrir
 una sola fue exactamente lo que dejó pasar esto.
 
-## El precio de la ficha: unitario Y total (2026-11-08)
+## El precio de la ficha: total grande, unitario e insignia de ahorro (2026-11-26)
 
-La ficha muestra el unitario grande y, **debajo del botón**, el renglón
-«N × precio = total». No es decoración: sin él, subir la cantidad **no cambiaba nada
-visible**. El unitario sí se movía al cruzar un tramo, pero cambia arriba de todo —lejos
-del contador, que está al final— y sin decir que es por unidad. El precio grande agrega
-**«c/u»** en cuanto hay más de una unidad, por lo mismo.
+El precio aparece **UNA sola vez**. Arriba, grande, el **TOTAL** de lo que se está por
+pedir (cantidad, recargos de opción y tramo ya aplicados); debajo, en chico, el unitario
+(`$1.25 c/u`, más el equivalente en moneda local si hay tasa) y, solo si hay un tramo
+aplicado que **de verdad descuenta**, una insignia `Badge` «**Ahorras 17 %**».
 
-- El renglón aparece solo con **cantidad > 1**: con una sola, el precio grande YA es el
-  total y repetirlo es ruido.
-- **`totalRenglon(unit, qty)`** (en `precio.ts`) redondea a centavos y la usan la ficha
-  **y** el pie del carrito. Es a propósito: con dos cuentas distintas, lo que el cliente
-  vio antes de agregar no coincidía con lo que ve en el cajón. El redondeo va **por
-  renglón** y no al final de la suma, o el pie no cuadra con lo que está escrito arriba.
-- Lo cubre **`Ficha.spec.tsx`** (pantalla), no la función pura: borrar el renglón del JSX
+- ⚠️ **El renglón «N × precio = total» (`.pdp-total`) se QUITÓ el 2026-11-26.** Se había
+  agregado el 2026-11-08, cuando el grande era el UNITARIO: sin él, subir la cantidad no
+  cambiaba nada visible. Desde que el grande pasó a ser el total, el renglón repetía la
+  misma cifra debajo del botón, y eso es lo que el dueño pidió sacar. **No devolverlo**:
+  `Ficha.spec.tsx` falla si vuelve (medido por mutación).
+- **El número de la insignia sale de `descuentoDeTramo`, la MISMA cuenta que la columna
+  «−17%» de la tabla** (`puntosDeAhorro` en `Ficha.tsx`, usada por las dos). Un tramo por
+  precio fijo igual al de lista no ahorra nada y **no** muestra «Ahorras 0 %». Reemplazó
+  al viejo texto «· Precio por mayor aplicado».
+- La insignia es **chica y de alto acotado** (`INSIGNIA_AHORRO` en `catalogo/insignias.ts`,
+  `py-0` + `leading-[1.4]`, 18,1 px medidos): el esqueleto de carga imita el alto de
+  `.pdp-unit` y la insignia no puede estirarlo. Medido en el navegador a 390 y a 1280:
+  `.pdp-unit` = **21,7 px con y sin insignia**.
+- **La fila del tramo aplicado de `.pdp-tiers` se resalta** (`on` + `aria-current="true"`):
+  así se ve de dónde sale el «Ahorras».
+- **`totalRenglon(unit, qty)`** (en `precio.ts`) sigue viva: calcula el total grande y el
+  pie del carrito con el mismo redondeo por renglón. Con dos cuentas distintas, lo que el
+  cliente vio antes de agregar no coincidía con lo que ve en el cajón.
+- Lo cubre **`Ficha.spec.tsx`** (pantalla), no la función pura: borrar el total del JSX
   deja a `totalRenglon` perfectamente verde.
+
+**La ficha ya NO muestra especificaciones** (2026-11-26, decisión del dueño). `p.specs`
+sigue llegando de la API y sigue en el tipo y en `adapt`: solo no se pinta. Si se quiere
+devolver, el dato está.
+
+**En móvil (≤900 px, una columna) lo pedido va CENTRADO** (insignias, título, categoría,
+precio, unitario, tramos, opciones, personalización, compra y avisos) y **la descripción
+larga (`.pdp-lead`, `.pdp-desc`) queda a la IZQUIERDA** (decisión del dueño: un párrafo
+centrado de varias líneas no se lee). Son reglas del `@media (max-width: 900px)` del bloque
+`.pdp` en `global.css`, no utilidades en el JSX. Es geometría: jsdom no la ve, se mide en
+el navegador.
 
 ## Avisos flotantes: sonner, y sus DOS trampas (2026-11-09)
 

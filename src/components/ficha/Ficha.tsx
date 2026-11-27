@@ -13,7 +13,7 @@ import PreguntaNombres from './PreguntaNombres';
 import Personalizacion from './Personalizacion';
 import { Badge } from '@/components/ui/badge';
 import { useCruce } from '@/components/ui/Cruce';
-import { INSIGNIA_NUEVO } from '@/components/catalogo/insignias';
+import { INSIGNIA_AHORRO, INSIGNIA_NUEVO } from '@/components/catalogo/insignias';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { abrirCarrito, agregar as agregarAlCarrito } from '@/lib/carrito';
@@ -44,11 +44,22 @@ interface Props {
   info: InfoApi;
 }
 
-/** "−17 %" al lado del tramo. Vacío si no se puede derivar: mejor no decir nada que
- *  mostrar un porcentaje inventado. */
-function textoDeDescuento(precioLista: number, tramo: { minQty: number; discountPct?: number; unitPriceUsd?: number }) {
+type Tramo = { minQty: number; discountPct?: number; unitPriceUsd?: number };
+
+/** El ahorro de un tramo en puntos enteros (17), o `null` si no se puede derivar o no
+ *  descuenta: mejor no decir nada que mostrar un porcentaje inventado.
+ *
+ *  ⚠️ Lo usan la TABLA («−17%») y la INSIGNIA del unitario («Ahorras 17 %»). Un solo
+ *  cálculo para las dos, o el día que cambie la regla dirían números distintos. */
+function puntosDeAhorro(precioLista: number, tramo: Tramo): number | null {
   const d = descuentoDeTramo(precioLista, tramo);
-  return d == null || d <= 0 ? '' : `−${Math.round(d * 100)}%`;
+  return d == null || d <= 0 ? null : Math.round(d * 100);
+}
+
+/** "−17%" al lado del tramo. */
+function textoDeDescuento(precioLista: number, tramo: Tramo) {
+  const n = puntosDeAhorro(precioLista, tramo);
+  return n == null ? '' : `−${n}%`;
 }
 
 export default function Ficha({ producto: p, info }: Props) {
@@ -102,9 +113,7 @@ export default function Ficha({ producto: p, info }: Props) {
   const recargo = precioBase - p.price;
   const precioUnit = precioConTramos(precioBase, cantidad, p.priceTiers, recargo);
   const equivalente = equivalenteEnMoneda(precioUnit, info.rate);
-  // Lo que va a pagar por lo que tiene elegido AHORA. El unitario de arriba ya se
-  // mueve solo al cruzar un tramo, pero cambia lejos del contador y sin decir que
-  // es por unidad: sin esta cuenta, subir la cantidad no muestra nada.
+  // Lo que va a pagar por lo que tiene elegido AHORA: es el precio grande.
   const total = totalRenglon(precioUnit, cantidad);
   const equivalenteTotal = equivalenteEnMoneda(total, info.rate);
 
@@ -231,6 +240,7 @@ export default function Ficha({ producto: p, info }: Props) {
     Boolean,
   );
   const tramo = tramoAplicable(cantidad, p.priceTiers);
+  const ahorro = tramo ? puntosDeAhorro(p.price, tramo) : null;
 
   return (
     <div className="pdp">
@@ -279,14 +289,26 @@ export default function Ficha({ producto: p, info }: Props) {
               (≈ {equivalente} {info.rate?.currencyCode})
             </span>
           )}
-          {tramo && <strong className="pdp-mayoreo"> · Precio por mayor aplicado</strong>}
+          {/* Reemplaza al viejo «· Precio por mayor aplicado». Solo con un tramo que de
+              verdad descuenta: un precio fijo igual al de lista no ahorra nada. */}
+          {ahorro != null && (
+            <Badge className={INSIGNIA_AHORRO} {...crucePrecio}>
+              Ahorras {ahorro} %
+            </Badge>
+          )}
         </p>
 
         {p.priceTiers.length > 0 && (
           <table className="pdp-tiers">
             <tbody>
               {p.priceTiers.map((t) => (
-                <tr key={t.minQty}>
+                // La fila del tramo que se está cobrando se resalta: así se ve de dónde sale
+                // el «Ahorras N %» de arriba.
+                <tr
+                  key={t.minQty}
+                  className={tramo?.minQty === t.minQty ? 'on' : undefined}
+                  aria-current={tramo?.minQty === t.minQty ? 'true' : undefined}
+                >
                   <th scope="row">Desde {t.minQty} u</th>
                   {/* Sobre el precio de LISTA (recargo 0): es el «desde N u, $X c/u»
                       del producto, no el de la combinación que el visitante tenga
@@ -358,11 +380,6 @@ export default function Ficha({ producto: p, info }: Props) {
             {subiendo ? 'Subiendo foto…' : agregado ? 'Agregado ✓' : 'Agregar al pedido'}
           </Button>
         </div>
-        {cantidad > 1 && (
-          <p className="pdp-total">
-            {cantidad} × ${precioUnit.toFixed(2)} = <strong>${total.toFixed(2)}</strong> BCV
-          </p>
-        )}
         {error && (
           <p className="pdp-custom-error" role="alert">
             {error}
@@ -370,22 +387,8 @@ export default function Ficha({ producto: p, info }: Props) {
         )}
 
         {p.description && <div className="pdp-desc">{p.description}</div>}
-
-        {p.specs.length > 0 && (
-          <div>
-            <h3 className="h3 pdp-specs-title">Especificaciones</h3>
-            <table className="pdp-specs">
-              <tbody>
-                {p.specs.map((e) => (
-                  <tr key={e.label}>
-                    <th scope="row">{e.label}</th>
-                    <td>{e.value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {/* Las especificaciones (`p.specs`) ya NO se muestran (2026-11-26, decisión del
+            dueño). El dato sigue llegando de la API y sigue en el tipo: solo no se pinta. */}
       </div>
     </div>
   );

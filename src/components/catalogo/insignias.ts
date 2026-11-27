@@ -38,3 +38,16 @@ export const INSIGNIA_OFERTA = `${INSIGNIA} border-transparent bg-[#25d366] text
  * marca sobre navy: opaca como las otras, y distinta de las tres.
  */
 export const INSIGNIA_NUEVO = `${INSIGNIA} border-transparent bg-[#EAF1FB] text-[#000814]`;
+
+/**
+ * «Ahorras 17 %», en la línea del unitario de la ficha (2026-11-26). Oro lleno con texto
+ * navy, opaca como las demás, pero CHICA y sin mayúsculas: va dentro de una línea de
+ * texto de 14 px y no puede agrandarla.
+ *
+ * ⚠️ **El alto está acotado a propósito** (`py-0` + `leading-[1.4]`, ~18 px con el borde):
+ * el esqueleto de carga imita el alto de `.pdp-unit` (`esqueleto-mide.spec.ts`) y una
+ * insignia más alta que la línea la estiraría solo cuando hay tramo. `align-middle` evita
+ * que el `inline-flex` se apoye en la línea de base y empuje la caja hacia abajo.
+ */
+export const INSIGNIA_AHORRO =
+  'ml-2 align-middle border-transparent bg-primary text-primary-foreground px-2 py-0 text-[11.5px] leading-[1.4] font-semibold';

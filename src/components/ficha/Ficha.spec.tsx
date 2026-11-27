@@ -3,7 +3,7 @@
  *
  * ⚠️ **Lo que se fija acá es el CABLEADO, no la cuenta.** `totalRenglon` y
  * `precioConTramos` ya tienen sus tests de función pura y seguirían verdes si alguien
- * borrara el renglón del total del JSX o dejara de pasarle `cantidad`. Eso es
+ * borrara el total del JSX o dejara de pasarle `cantidad`. Eso es
  * exactamente lo que pasó antes del 2026-11-08: subir la cantidad no cambiaba un solo
  * número en pantalla, y los 190 tests del repo no se enteraron.
  *
@@ -62,49 +62,57 @@ const producto = (extra: Partial<ProductoVitrina> = {}): ProductoVitrina => ({
 
 const mas = () => screen.getByLabelText('más');
 const menos = () => screen.getByLabelText('menos');
-/** El renglón del total, que es el que se mueve con el contador. */
-const total = () => document.querySelector('.pdp-total');
+/** El precio grande: es el TOTAL de lo que se está por pedir. */
+const grande = () => document.querySelector('.pdp-price')?.textContent ?? '';
+/** El unitario, debajo del grande. */
+const unitario = () => document.querySelector('.pdp-unit')?.textContent ?? '';
+/** La insignia de ahorro, que vive dentro de `.pdp-unit`. */
+const ahorro = () => screen.queryByText(/^Ahorras \d+ %$/);
 
 describe('Ficha — el total se mueve con la cantidad', () => {
   beforeEach(() => localStorage.clear());
 
-  it('con una sola unidad no muestra la cuenta: el precio grande YA es el total', () => {
+  it('el precio aparece UNA sola vez: no hay renglón «N × precio» (2026-11-26)', () => {
+    // El renglón `.pdp-total` se agregó el 2026-11-08, cuando el grande era el UNITARIO.
+    // Desde que el grande es el total, el renglón repetía la misma cifra debajo del botón.
     render(<Ficha producto={producto()} info={info} />);
-    expect(total()).toBeNull();
-    expect(screen.getByText('$1.50')).toBeTruthy();
+    fireEvent.click(mas());
+    fireEvent.click(mas());
+    expect(document.querySelector('.pdp-total')).toBeNull();
+    // El total ($4.50) se escribe en un solo lugar de toda la ficha.
+    const ficha = document.querySelector('.pdp')?.textContent ?? '';
+    expect(ficha.split('$4.50').length - 1).toBe(1);
+    expect(grande()).toContain('$4.50');
   });
 
-  it('al sumar aparece el total, y cambia en cada clic', () => {
+  it('al sumar, el precio grande cambia en cada clic', () => {
     render(<Ficha producto={producto()} info={info} />);
+    expect(grande()).toContain('$1.50');
 
     fireEvent.click(mas());
-    expect(total()?.textContent).toContain('2 × $1.50');
-    expect(total()?.textContent).toContain('$3.00');
+    expect(grande()).toContain('$3.00');
 
     fireEvent.click(mas());
-    expect(total()?.textContent).toContain('3 × $1.50');
-    expect(total()?.textContent).toContain('$4.50');
+    expect(grande()).toContain('$4.50');
   });
 
   it('al cruzar un tramo baja el unitario Y el total lo refleja', () => {
     render(<Ficha producto={producto({ minQty: 9 })} info={info} />);
 
     // 9 unidades: todavía al precio de lista
-    expect(total()?.textContent).toContain('9 × $1.50');
-    expect(total()?.textContent).toContain('$13.50');
+    expect(unitario()).toContain('$1.50 c/u');
+    expect(grande()).toContain('$13.50');
 
     // La décima entra en el tramo: 1.50 − 17 % = 1.2450
     fireEvent.click(mas());
-    expect(total()?.textContent).toContain('10 × $1.25');
-    expect(total()?.textContent).toContain('$12.45');
+    expect(unitario()).toContain('$1.25 c/u');
+    expect(grande()).toContain('$12.45');
   });
 
   it('el precio grande es el TOTAL, y el unitario va debajo (2026-11-09)', () => {
     // Antes el grande era el unitario y el total aparecía recién al pasar de 1, así que
     // el visitante no veía lo que iba a pagar hasta sumar.
     render(<Ficha producto={producto()} info={info} />);
-    const grande = () => document.querySelector('.pdp-price')?.textContent ?? '';
-    const unitario = () => document.querySelector('.pdp-unit')?.textContent ?? '';
 
     expect(grande()).toContain('$1.50');
     expect(unitario()).toContain('$1.50 c/u');
@@ -121,24 +129,84 @@ describe('Ficha — el total se mueve con la cantidad', () => {
     expect(document.querySelector('.pdp-price')?.textContent).not.toContain('USD');
   });
 
-  it('avisa cuando el precio que se está mostrando ya es el de mayoreo', () => {
+  it('sin tramo aplicado NO hay insignia de ahorro', () => {
     render(<Ficha producto={producto({ minQty: 9 })} info={info} />);
-    const unitario = () => document.querySelector('.pdp-unit')?.textContent ?? '';
-    expect(unitario()).not.toContain('mayor');
+    expect(ahorro()).toBeNull();
+    expect(unitario()).not.toContain('Ahorras');
+  });
 
-    fireEvent.click(mas()); // la décima entra en el tramo
-    expect(unitario()).toContain('Precio por mayor aplicado');
+  it('con tramo aplicado dice «Ahorras 17 %», el MISMO número que la tabla (2026-11-26)', () => {
+    render(<Ficha producto={producto({ minQty: 9 })} info={info} />);
+    fireEvent.click(mas()); // la décima entra en el tramo de 10
+
+    const insignia = ahorro();
+    expect(insignia?.textContent).toBe('Ahorras 17 %');
+    // Vive en la línea del unitario y reemplaza al viejo «Precio por mayor aplicado».
+    expect(document.querySelector('.pdp-unit')?.contains(insignia)).toBe(true);
+    expect(unitario()).not.toContain('Precio por mayor aplicado');
+
+    // Y su número sale del mismo cálculo que la fila del tramo, en el MISMO render.
+    const fila = document.querySelector('.pdp-tiers tr[aria-current="true"]');
+    const deLaTabla = fila?.textContent?.match(/−(\d+)%/)?.[1];
+    const deLaInsignia = insignia?.textContent?.match(/(\d+)/)?.[1];
+    expect(deLaTabla).toBe('17');
+    expect(deLaInsignia).toBe(deLaTabla);
+  });
+
+  it('al pasar al tramo siguiente la insignia sigue a la tabla (−27 %)', () => {
+    render(<Ficha producto={producto({ minQty: 20 })} info={info} />);
+    expect(ahorro()?.textContent).toBe('Ahorras 27 %');
+    const fila = document.querySelector('.pdp-tiers tr[aria-current="true"]');
+    expect(fila?.textContent).toContain('−27%');
+  });
+
+  it('un tramo por precio fijo que no descuenta NO dice «Ahorras 0 %»', () => {
+    render(
+      <Ficha
+        producto={producto({ minQty: 10, priceTiers: [{ minQty: 10, unitPriceUsd: 1.5 }] })}
+        info={info}
+      />,
+    );
+    expect(ahorro()).toBeNull();
+    expect(unitario()).not.toContain('Ahorras');
+  });
+
+  it('la fila del tramo aplicado lleva `aria-current` y las otras no', () => {
+    render(<Ficha producto={producto({ minQty: 9 })} info={info} />);
+    const filas = () => [...document.querySelectorAll('.pdp-tiers tbody tr')];
+    // 9 unidades: ningún tramo aplica todavía.
+    expect(filas().filter((f) => f.getAttribute('aria-current') === 'true')).toHaveLength(0);
+
+    fireEvent.click(mas()); // 10: el primer tramo
+    const [diez, veinte] = filas();
+    expect(diez.getAttribute('aria-current')).toBe('true');
+    expect(diez.classList.contains('on')).toBe(true);
+    expect(veinte.hasAttribute('aria-current')).toBe(false);
+    expect(veinte.classList.contains('on')).toBe(false);
+  });
+
+  it('no muestra «Especificaciones» aunque el producto tenga specs (2026-11-26)', () => {
+    // El dato sigue en la API y en el tipo; la ficha simplemente ya no lo pinta.
+    render(
+      <Ficha
+        producto={producto({ specs: [{ label: 'Material', value: 'PLA mate' }] })}
+        info={info}
+      />,
+    );
+    expect(screen.queryByText('Especificaciones')).toBeNull();
+    expect(screen.queryByText('PLA mate')).toBeNull();
+    expect(document.querySelector('.pdp-specs')).toBeNull();
   });
 
   it('bajar no perfora el mínimo del producto', () => {
     render(<Ficha producto={producto({ minQty: 6 })} info={info} />);
-    expect(total()?.textContent).toContain('6 × $1.50');
+    expect(grande()).toContain('$9.00');
 
     fireEvent.click(menos());
     fireEvent.click(menos());
     fireEvent.click(menos());
-    expect(total()?.textContent).toContain('6 × $1.50');
-    expect(total()?.textContent).toContain('$9.00');
+    expect(grande()).toContain('$9.00');
+    expect((screen.getByLabelText('Cantidad') as HTMLInputElement).value).toBe('6');
   });
 
   it('el equivalente en bolívares acompaña al TOTAL grande', () => {

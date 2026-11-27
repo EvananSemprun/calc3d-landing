@@ -52,7 +52,8 @@ export interface RenglonPrecio {
  * El tramo que CORRESPONDE a esa cantidad: el de mayor `minQty` que no la pase, o
  * `null` si todavía no llega a ninguno.
  *
- * Existe para que la ficha pueda decir «Precio por mayor aplicado» sin adivinarlo
+ * Existe para que la ficha sepa qué tramo se cobra (la insignia «Ahorras N %» y la fila
+ * resaltada de la tabla) sin adivinarlo
  * comparando precios: con un tramo por precio fijo el unitario puede quedar IGUAL al de
  * lista, y comparar daría «no hay tramo» cuando sí lo hay.
  */
