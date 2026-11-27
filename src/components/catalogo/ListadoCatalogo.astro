@@ -94,7 +94,16 @@ const descripcion = deCategoria
       {
         general && (
           <p class="lead">
-            Llaveros, identificadores, soportes, decoración y regalos. Todo personalizable, fabricado en nuestro taller.
+            {/*
+              En el teléfono va la versión corta (decisión del dueño, 2026-11-27): la larga
+              ocupaba 4 renglones y empujaba el primer producto debajo de la pantalla. El
+              corte es el mismo de 560 px que usa el resto del catálogo. La larga sigue en
+              escritorio y en la meta description, que es lo que lee Google.
+            */}
+            <span class="max-[560px]:hidden">
+              Llaveros, identificadores, soportes, decoración y regalos. Todo personalizable, fabricado en nuestro taller.
+            </span>
+            <span class="hidden max-[560px]:inline">Todo personalizable, hecho en nuestro taller.</span>
           </p>
         )
       }
