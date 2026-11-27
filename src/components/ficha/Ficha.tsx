@@ -292,7 +292,9 @@ export default function Ficha({ producto: p, info }: Props) {
           {/* Reemplaza al viejo «· Precio por mayor aplicado». Solo con un tramo que de
               verdad descuenta: un precio fijo igual al de lista no ahorra nada. */}
           {ahorro != null && (
-            <Badge className={INSIGNIA_AHORRO} {...crucePrecio}>
+            // Sin su propio cruce: el `<p class="pdp-unit">` padre ya cruza con `crucePrecio`
+            // y la insignia funde con él. Con las dos marcas, cruzaba dos veces anidadas.
+            <Badge className={INSIGNIA_AHORRO}>
               Ahorras {ahorro} %
             </Badge>
           )}

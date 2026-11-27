@@ -153,6 +153,16 @@ describe('Ficha — el total se mueve con la cantidad', () => {
     expect(deLaInsignia).toBe(deLaTabla);
   });
 
+  it('al refrescarse el precio, la insignia cruza UNA vez: con su padre, no por su cuenta', () => {
+    const { rerender } = render(<Ficha producto={producto({ minQty: 10 })} info={info} />);
+    rerender(<Ficha producto={producto({ minQty: 10, price: 2 })} info={info} />);
+    const linea = document.querySelector('.pdp-unit');
+    expect(linea).toHaveAttribute('data-cruce');
+    // Anidar la marca en la insignia la hacía fundirse dos veces, una dentro de la otra.
+    expect(ahorro()).not.toHaveAttribute('data-cruce');
+    expect(linea?.querySelectorAll('[data-cruce]')).toHaveLength(0);
+  });
+
   it('al pasar al tramo siguiente la insignia sigue a la tabla (−27 %)', () => {
     render(<Ficha producto={producto({ minQty: 20 })} info={info} />);
     expect(ahorro()?.textContent).toBe('Ahorras 27 %');
