@@ -44,33 +44,26 @@ saltar a otro.
 
 ### Estructura (`src/`)
 - `src/pages/` — las rutas. `index.astro` (inicio), `tienda/index.astro` (el **catálogo
-  general**, página 1, desde el 2026-11-26 — ver «Catálogo» abajo), `producto/[slug].astro`
+  general**, desde el 2026-11-26 — ver «Catálogo» abajo), `producto/[slug].astro`
   (ficha, **una página por producto** vía `getStaticPaths`), `impresion-3d/index.astro`,
   `404.astro`, `robots.txt.ts` (robots dinámico) e `indice-busqueda.json.ts` (el índice
   del buscador, generado en el build).
   - **Listados** (todos pintan `components/catalogo/ListadoCatalogo.astro`, que hasta el
-    2026-11-26 se llamaba `ListadoCategoria.astro`): el **general** `/tienda/` y
-    `/tienda/pagina/<n>/` (`tienda/pagina/[page].astro`, `rutasDelGeneral`), y los de
-    categoría `/tienda/<cat>/`, `/tienda/<cat>/<sub>/` y, de la página 2 en adelante,
-    `/tienda/<cat>/pagina/<n>/` y `/tienda/<cat>/<sub>/pagina/<n>/`. `pagina` va en el
-    MEDIO: con `/tienda/<cat>/2/` el número chocaría con una subcategoría. La página 1 es
-    la ruta sin `pagina` (dos URLs para el mismo contenido sería contenido duplicado).
-    Solo existen los listados que tienen productos (una ruta vacía sería una página en
-    blanco indexable). Los `getStaticPaths` de las cuatro de categoría salen de
-    `rutasDeListado`. ⚠️ **`/tienda/pagina/<n>/` y `/tienda/[categoria]/[subcategoria]/`
-    tienen la misma forma**: Astro le da prioridad al segmento estático `pagina`, así que
-    una categoría con slug `pagina` quedaría tapada sin avisar. Por eso `listadosDe`
-    **rompe el build** si existe una (`SLUG_PAGINA`), raíz o hija, igual que con
-    `sin-categoria`. ⚠️ **Y congela el refresco en vivo EN SILENCIO**: la isla del
-    catálogo rederiva con el mismo `listadosDe`, que lanza, así que `useEnVivo` lo toma
-    como una API caída y se queda con lo horneado sin avisar a nadie. O sea: si el dueño
-    crea en el panel una categoría `pagina` o `sin-categoria`, la tienda deja de reflejar
-    cambios hasta el próximo build… y ese build va a FALLAR con el mensaje que dice qué
-    renombrar.
+    2026-11-26 se llamaba `ListadoCategoria.astro`): el **general** `/tienda/` y los de
+    categoría `/tienda/<cat>/` y `/tienda/<cat>/<sub>/`. **Ya no hay `/pagina/<n>/`**
+    (se quitaron el 2026-11-30, ver «Carga progresiva» abajo). Solo existen los listados
+    que tienen productos (una ruta vacía sería una página en blanco indexable). Los
+    `getStaticPaths` de las dos de categoría salen de `rutasDeListado`. Una categoría con
+    slug `sin-categoria` **rompe el build** (`listadosDe`). ⚠️ **Y congela el refresco en
+    vivo EN SILENCIO**: la isla del catálogo rederiva con el mismo `listadosDe`, que lanza,
+    así que `useEnVivo` lo toma como una API caída y se queda con lo horneado sin avisar a
+    nadie. O sea: si el dueño crea en el panel una categoría `sin-categoria`, la tienda deja
+    de reflejar cambios hasta el próximo build… y ese build va a FALLAR con el mensaje que
+    dice qué renombrar. (`pagina` estuvo reservado igual hasta el 2026-11-30; ya no.)
   - **`/tienda/sin-categoria/`**: el listado de los productos sin categoría (o con una
     que ya no existe), para que no queden invisibles. ⚠️ **NO es una categoría**:
     (`Listado.sinCategoria`) queda fuera de `raices` —es decir, del pie de TODAS las
-    páginas—, lleva `noindex` (también sus páginas de paginado) y está filtrado del
+    páginas—, lleva `noindex` y está filtrado del
     sitemap en `astro.config.mjs`. Sus productos se ven en el catálogo general
     (`/tienda/` los incluye) y no tiene chip. ⚠️ **Desde el 2026-11-26 ninguna página de la
     tienda enlaza a `/tienda/sin-categoria/`** (el índice de `/tienda/` que lo listaba se
@@ -103,8 +96,8 @@ saltar a otro.
     suyos y el pie de las 1.002 fichas podía salir distinto del resto si el dueño editaba
     una categoría a mitad del build. Por eso `fetchProducto` (uno por uno) se borró: era
     el camino para reintroducir el N+1.
-  - `paginacion.ts` — `POR_PAGINA` (24), `listadosDe`, `listadoGeneral`,
-    `rutaDeCategoria`/`rutaDePagina` (`cat` null = el general), `indiceDeCategoria`. `producto.ts` — `rutaFicha(slug)` (con barra final: es la URL
+  - `paginacion.ts` — `POR_TANDA` (24, la tanda de la carga progresiva), `listadosDe`,
+    `listadoGeneral`, `rutaDeCategoria`, `indiceDeCategoria`. `producto.ts` — `rutaFicha(slug)` (con barra final: es la URL
     servida, la del sitemap y la canónica; todo enlace a una ficha sale de ahí),
     `lineaDeTarjeta`, y **`textoDeEntrega`/`textoDeMinimo`**: los textos «Listo en N» y
     «Mínimo N». ⚠️ Esos dos los pintan la tarjeta del catálogo **y** los hechos de la
@@ -529,7 +522,7 @@ las páginas de Detales, que son ese patrón— y cada ficha compartida previsua
 Tres reglas que sostienen esto:
 
 1. **Lo que se rederiva usa las MISMAS funciones puras del build** (`listadosDe`,
-   `paginaDe`, `destacadosDe`, `bannerDeCategoria`…). Si el navegador listara por su
+   `vistaDeListado`, `destacadosDe`, `bannerDeCategoria`…). Si el navegador listara por su
    cuenta, el día que cambie la regla el sitio diría una cosa recién construido y otra un
    minuto después.
 2. **Una categoría que se quedó sin productos se muestra VACÍA, no con lo horneado.** La
@@ -976,7 +969,7 @@ delegación con `preventDefault`; si el JS falla, el enlace a WhatsApp (que pone
 
 **Decisiones del dueño (no reabrir):**
 - **`/tienda/` es el catálogo GENERAL**: todos los productos visibles (también los sin
-  categoría), paginado de a 24 (`/tienda/pagina/<n>/`). Antes era un índice de
+  categoría), de a tandas de 24 al bajar (ver «Carga progresiva»). Antes era un índice de
   categorías + 8 destacados y no listaba productos.
 - **`/tienda/<cat>/` sigue existiendo** y es la MISMA pantalla con esa categoría ya
   elegida, con su `<title>`, descripción, canónica, banner y migas propios: los enlaces
@@ -998,30 +991,70 @@ delegación con `preventDefault`; si el JS falla, el enlace a WhatsApp (que pone
   sin relleno: «soporte de celular» no exige el «de»). Se aplica mientras se escribe.
 - **Chips = ENLACES** (`<a href>` a `/tienda/` y `/tienda/<raíz>/`), no estado: Google y
   el visitante sin JS los siguen. El activo lleva `aria-current="page"` solo si el chip
-  lleva a ESTA misma página (la 1 del general o de la raíz); en `/…/pagina/N/` y en una
+  lleva a ESTA misma página (el general o la raíz); en una
   subcategoría (donde el activo es el de su madre) lleva `"true"`, porque apunta a otra URL.
   Los dos se pintan igual. En `/tienda/sin-categoria/` no hay ninguno. En el cliente el `href`
-  suma `?q`, `?orden` y `?solo` actuales (`hrefConBusqueda`); la página `p` no viaja.
+  suma `?q`, `?orden` y `?solo` actuales (`hrefConBusqueda`).
 - **Orden**: `destacados` = `destacadosDe` (portada) sin tope; los de precio, estables.
   ⚠️ **La página ESTÁTICA del build también sale en orden «Destacados»**
   (`vistaDeListado`, que usan el build y el refresco en vivo): si saliera en el orden de
   la API, el mismo rótulo diría una cosa sin buscar y otra al escribir. Consecuencia: en
   todo listado los productos con insignia van primero.
-- **URL `?q&orden&p`**: lo por defecto no se escribe (`q` vacía, `destacados`, `p=1`); un
-  `orden` desconocido y los parámetros viejos se ignoran. Las reglas de siempre siguen:
+- **URL `?q&orden&solo`**: lo por defecto no se escribe (`q` vacía, `destacados`); un
+  `orden` desconocido y los parámetros viejos se ignoran. La `p` del paginado viejo se
+  BORRA al sincronizar (`sincronizarUrl`), para que un enlace viejo no la arrastre. Las reglas de siempre siguen:
   no sincronizar antes de restaurar (`listo`), sincronizar también sin resultados, y
   `replaceState(window.history.state, …)`.
 
-**Sin búsqueda y con el orden por defecto** se muestra la página estática de 24 (HTML del
-build, SEO). **Con búsqueda u otro orden** la isla trabaja sobre el **índice liviano** de
-TODO el listado actual (`EntradaIndice`) y pinta `TarjetaIndice` con paginado en el
-cliente.
+**Sin búsqueda y con el orden por defecto** se muestran las tarjetas completas del listado
+(las primeras 24 vienen en el HTML del build, para SEO). **Con búsqueda u otro orden** la
+isla trabaja sobre el **índice liviano** de TODO el listado actual (`EntradaIndice`) y
+pinta `TarjetaIndice`. Las dos de a tandas: ver «Carga progresiva».
 
-**Estados vacíos de la página estática** (los puede dejar el refresco en vivo): listado
-sin productos (el general en 0 o una categoría que se vació) → «Todavía no hay productos
-publicados.»; una página N que ya no existe porque el catálogo se achicó → «Esta página
-del catálogo ya no existe.» + enlace a la página 1 del listado. La isla se monta también
-con el general vacío: si el refresco trae productos, aparecen sin reconstruir.
+**Estado vacío** (lo puede dejar el refresco en vivo): listado sin productos (el general en
+0 o una categoría que se vació) → «Todavía no hay productos publicados.» / «Por ahora no hay
+productos en esta categoría.». La isla se monta también con el general vacío: si el
+refresco trae productos, aparecen sin reconstruir.
+
+### Carga progresiva: se quitó el paginado (2026-11-30)
+
+**El bug:** `/tienda/pagina/2/` daba **404** en producción con 26 productos en la API. Las
+páginas `/pagina/<n>/` las generaba el BUILD, y el del 26/11 vio 24 o menos: no hubo página
+2. El refresco en vivo, en cambio, contaba 26 y dibujaba el botón «2» hacia una página que
+no existía. Es la misma clase de problema que las fichas nuevas («El enlace de un producto
+que todavía no tiene página»), y volvía con cada producto que cruzara un múltiplo de 24.
+
+**Decisión del dueño: scroll infinito PURO**, sin botón «Ver más» (se le ofreció
+automático + botón como recomendado; eligió sin botón sabiendo que con muchos productos el
+pie cuesta alcanzarlo). Cómo está hecho (`catalogo/useCargaProgresiva.ts`):
+- Se pintan `POR_TANDA` (24) y un **centinela** vacío al final de la grilla; cuando entra en
+  la zona observada llega la tanda siguiente. **No hay peticiones por tanda**: el refresco
+  en vivo ya trae el catálogo completo.
+- ⚠️ **La zona observada incluye TODO lo de arriba** (`rootMargin` con 100000 px arriba,
+  800 abajo). Un salto (tecla Fin, deslizar rápido) lleva al centinela de «abajo, lejos» a
+  «arriba, fuera» sin cruzar la pantalla, y el observador no avisa: medido en el navegador,
+  la grilla se quedaba en 24 de 26 con el visitante en el pie.
+- ⚠️ **El efecto se rearma con cada tanda**: un observador solo avisa cuando la
+  intersección CAMBIA; si tras 24 tarjetas el centinela sigue a la vista, no volvería a
+  avisar.
+- ⚠️ **«No hay `IntersectionObserver`» se decide en un EFECTO, nunca en el render.** En el
+  build (node) tampoco existe: la primera versión lo leía en el render, horneaba el listado
+  entero y el navegador hidrataba con 24 → **error #418 de React** en cada carga. Lo fija un
+  test sobre `renderToStaticMarkup` en `Catalogo.spec.tsx`.
+- Sin búsqueda se recorre el ÍNDICE y cada entrada usa su producto completo si llegó; si la
+  API está caída (solo hay lo horneado), lo que pasa de 24 sale con `TarjetaIndice` en vez
+  de quedar inalcanzable. Verificado: desde `localhost` la API de producción rechaza por
+  CORS, y aun así se ven los 26.
+- Buscar, ordenar o filtrar vuelve a la primera tanda (`reiniciar`).
+- **Se borraron** las tres rutas `pagina/[page].astro`, `Paginacion.tsx`, `rutasDelGeneral`,
+  `rutaDePagina`, `paginaDe`, `ventanaDePaginas`, `conPagina`, `paginaDesdeUrl`,
+  `totalDePaginas`, el campo `paginas` de los listados y `SLUG_PAGINA`. `POR_PAGINA` pasó a
+  llamarse `POR_TANDA`.
+- **Límite conocido:** volver ATRÁS desde una ficha con la grilla en la tanda 3 remonta la
+  isla en la primera: la posición de scroll no se recupera del todo. Con el catálogo de hoy
+  (26) no se nota.
+- Mutaciones medidas en rojo: el observador sin sumar tanda (3 tests) y buscar sin
+  `reiniciar` (1).
 
 ⚠️ Ese índice viaja entero a la isla —y el del general lleva TODOS los
 productos—, así que cada campo se multiplica: lleva lo mínimo (nombre, precio, foto,
@@ -1032,16 +1065,15 @@ filtro de color, su único lector) `colors` — su test exige las claves exactas
 tachado; `badge` además ordena «Destacados».
 
 Tests: `lib/catalogo.spec.ts` (función pura), `lib/paginacion.spec.ts` (listado general,
-rutas y el choque con `pagina`) y `components/catalogo/Catalogo.spec.tsx` (pantalla, 20,
+rutas) y `components/catalogo/Catalogo.spec.tsx` (pantalla,
 incluido el refresco en vivo con la API respondiendo: chips rederivados, general con todo,
 categoría vaciada). Mutaciones medidas en rojo el 2026-11-26: búsqueda sin normalizar
 tildes (4 tests), `replaceState` con `null` (2: el guardián y el de pantalla), quitar el
 `onChange` del campo (4 de pantalla), la página estática fuera de orden «Destacados» (3),
-no rederivar los chips en vivo (1), `aria-current` siempre `"page"` (3) y sin el estado de
-página inexistente (2).
+no rederivar los chips en vivo (1) y `aria-current` siempre `"page"` (3).
 
 ⚠️ **Las DOS tarjetas tienen que dibujar lo mismo, y es fácil que no lo hagan.**
-`TarjetaProducto` (paginado estático) y `TarjetaIndice` (búsqueda u orden) son dos
+`TarjetaProducto` (listado sin búsqueda) y `TarjetaIndice` (búsqueda u orden) son dos
 componentes con el mismo aspecto, así que una insignia agregada a una no aparece en la otra
 y **nadie se entera**: el visitante solo ve la segunda después de buscar u ordenar. Pasó el 2026-11-08
 con «Nuevo» — `TarjetaIndice` leía `e.nuevo` y el índice no lo llevaba, así que valía

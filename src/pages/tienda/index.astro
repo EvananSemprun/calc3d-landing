@@ -1,12 +1,12 @@
 ---
 /**
- * `/tienda/`: el catálogo GENERAL, página 1 (desde el 2026-11-26, decisión del dueño).
- * Lista TODOS los productos visibles —también los sin categoría—, paginados de a 24, con
+ * `/tienda/`: el catálogo GENERAL (desde el 2026-11-26, decisión del dueño).
+ * Lista TODOS los productos visibles —también los sin categoría—, de a tandas de 24 al bajar, con
  * el buscador, los chips de categoría y el orden arriba. Es la misma pantalla que
- * `/tienda/<cat>/` sin categoría elegida. Las demás páginas: `pagina/[page].astro`.
+ * `/tienda/<cat>/` sin categoría elegida.
  *
  * Antes era un índice de categorías + destacados: con mil productos una sola página eran
- * 4,4 MB. El paginado (`POR_PAGINA`) y el índice liviano de la isla son lo que lo evita.
+ * 4,4 MB. Hornear solo la primera tanda (`POR_TANDA`) y el índice liviano de la isla son lo que lo evita.
  *
  * Si la API falla durante el build, el build FALLA a propósito (sin try/catch): publicar
  * un catálogo vacío en silencio sería peor que no publicar.
@@ -17,4 +17,4 @@ import { cargarTienda } from '../../lib/tienda-build';
 const { general, info, raices } = await cargarTienda();
 ---
 
-<ListadoCatalogo listado={general} pagina={1} info={info} raices={raices} />
+<ListadoCatalogo listado={general} info={info} raices={raices} />

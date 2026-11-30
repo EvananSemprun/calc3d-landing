@@ -80,36 +80,22 @@ export function cargarTienda(): Promise<DatosTienda> {
 }
 
 /**
- * El `getStaticPaths` de las cuatro rutas de listado, en un solo lugar.
- *  - `subcategoria`: los listados de subcategoría (si no, los de categoría raíz).
- *  - `paginas`: de la página 2 en adelante (si no, solo la página 1, que es la ruta sin `pagina/`).
+ * El `getStaticPaths` de las dos rutas de listado de categoría, en un solo lugar.
+ * `subcategoria`: los listados de subcategoría (si no, los de categoría raíz).
+ *
+ * Hasta el 2026-11-30 había además `/pagina/<n>/` para cada listado. Se quitaron: solo
+ * existían si el listado pasaba de 24 productos EL DÍA DEL BUILD, y el refresco en vivo
+ * enlazaba a una página 2 que daba 404. Ahora la isla carga de a tandas al bajar.
  */
-export async function rutasDeListado({ subcategoria, paginas }: { subcategoria: boolean; paginas: boolean }) {
+export async function rutasDeListado({ subcategoria }: { subcategoria: boolean }) {
   const { listados, info, raices } = await cargarTienda();
   return listados
     .filter((l) => (l.sub !== null) === subcategoria)
-    .flatMap((listado) => {
-      const numeros = paginas ? Array.from({ length: listado.paginas - 1 }, (_, i) => i + 2) : [1];
-      return numeros.map((n) => ({
-        params: {
-          categoria: listado.cat,
-          ...(subcategoria ? { subcategoria: listado.sub as string } : {}),
-          ...(paginas ? { page: String(n) } : {}),
-        },
-        props: { listado, info, raices, n },
-      }));
-    });
-}
-
-/**
- * El `getStaticPaths` de `/tienda/pagina/<n>/`: las páginas 2 en adelante del catálogo
- * general (la 1 es `/tienda/`, `pages/tienda/index.astro`). Con 24 productos o menos no
- * hay ninguna, y eso es correcto: devolver `[]` no genera rutas.
- */
-export async function rutasDelGeneral() {
-  const { general, info, raices } = await cargarTienda();
-  return Array.from({ length: general.paginas - 1 }, (_, i) => i + 2).map((n) => ({
-    params: { page: String(n) },
-    props: { listado: general, info, raices, n },
-  }));
+    .map((listado) => ({
+      params: {
+        categoria: listado.cat,
+        ...(subcategoria ? { subcategoria: listado.sub as string } : {}),
+      },
+      props: { listado, info, raices },
+    }));
 }

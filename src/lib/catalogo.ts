@@ -2,15 +2,16 @@
 // compartible). Pura: sin DOM ni React, para poder probarla en node.
 //
 // Desde el 2026-11-27 el selector de orden también filtra («Personalizables», «Con
-// precio al mayor»): un solo control, una sola elección (`Vista`). URL `?q&orden&solo&p`.
+// precio al mayor»): un solo control, una sola elección (`Vista`). URL `?q&orden&solo`.
 //
 // Desde el 2026-11-26 (decisión del dueño) el catálogo tiene TRES controles, todos
 // arriba: buscador por nombre, chips de categoría (son ENLACES, no estado: ver
 // `Catalogo.tsx`) y orden. Se quitaron el filtro de color, el de precio máximo, la
 // columna lateral y el mínimo de productos para mostrar los controles. Si un comentario
-// viejo habla de `?col&max&sort`, está superado: la URL es `?q&orden&solo&p`.
+// viejo habla de `?col&max&sort`, está superado: la URL es `?q&orden&solo` (la `p` del paginado se borró el
+// 2026-11-30 con el paginado: ahora se carga de a tandas al bajar).
 import { normalizar, palabrasDe } from './indice-busqueda';
-import { indiceDeCategoria, paginaDe, type EntradaIndice } from './paginacion';
+import { indiceDeCategoria, POR_TANDA, type EntradaIndice } from './paginacion';
 import { destacadosDe } from './portada';
 import { tienePrecioAlMayor, type TramoPrecio } from './precio';
 import type { ProductoVitrina } from './producto';
@@ -122,8 +123,10 @@ export function ordenar<T extends { price: number; badge?: string | null }>(list
 }
 
 /**
- * Lo que una pantalla de catálogo pinta SIN búsqueda: la página `n` y el índice de todo
- * el listado, los dos ya en orden «Destacados».
+ * Lo que una pantalla de catálogo pinta SIN búsqueda: los primeros `tope` productos
+ * (completos) y el índice de TODO el listado, los dos ya en orden «Destacados». El build
+ * hornea la primera tanda (`POR_TANDA`); el refresco en vivo pide todos (`Infinity`) y la
+ * isla los va mostrando de a tandas al bajar.
  *
  * ⚠️ El orden por defecto se rotula «Destacados», así que la página estática del build
  * TIENE que venir en ese orden: si saliera en el de la API, el mismo rótulo diría una
@@ -133,10 +136,10 @@ export function ordenar<T extends { price: number; badge?: string | null }>(list
  */
 export function vistaDeListado(
   productos: readonly ProductoVitrina[],
-  pagina: number,
+  tope: number = POR_TANDA,
 ): { productos: ProductoVitrina[]; indice: EntradaIndice[] } {
   const enOrden = ordenar(productos, 'destacados');
-  return { productos: paginaDe(enOrden, pagina), indice: indiceDeCategoria(enOrden) };
+  return { productos: enOrden.slice(0, tope), indice: indiceDeCategoria(enOrden) };
 }
 
 /** Lo mínimo que los filtros «Mostrar solo» leen de cada producto (está en el índice). */
@@ -203,12 +206,13 @@ function escribir(params: URLSearchParams, e: EstadoCatalogo): void {
 
 /**
  * Devuelve `href` con la búsqueda reflejada: el link es compartible y ATRÁS desde una
- * ficha vuelve a lo mismo. Lo ajeno (otros parámetros, el hash) se respeta. La página
- * del cliente (`p`) la escribe `conPagina` (`paginacion.ts`).
+ * ficha vuelve a lo mismo. Lo ajeno (otros parámetros, el hash) se respeta, salvo la `p`
+ * del paginado que ya no existe (2026-11-30): un enlace viejo con `?p=3` la pierde.
  */
 export function sincronizarUrl(href: string, e: EstadoCatalogo): string {
   const url = new URL(href);
   escribir(url.searchParams, e);
+  url.searchParams.delete('p');
   return url.toString();
 }
 

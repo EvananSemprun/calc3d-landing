@@ -17,7 +17,7 @@ import {
   sincronizarUrl,
   vistaDeListado,
 } from './catalogo';
-import { POR_PAGINA } from './paginacion';
+import { POR_TANDA } from './paginacion';
 
 const prod = (slug: string, extra: Partial<ProductoApi> = {}) =>
   adapt({ slug, name: slug, priceUsd: 10, minQty: 1, ...extra });
@@ -247,7 +247,7 @@ describe('URL compartible', () => {
     const u = new URL(sincronizarUrl('http://x/tienda/llaveros/?utm=1&p=2#abajo', { q: 'taza', vista: 'precio-asc' }));
     expect(u.pathname).toBe('/tienda/llaveros/');
     expect(u.searchParams.get('utm')).toBe('1');
-    expect(u.searchParams.get('p')).toBe('2');
+    expect(u.searchParams.get('p')).toBeNull(); // la `p` del paginado viejo se borra (2026-11-30)
     expect(u.searchParams.get('q')).toBe('taza');
     expect(u.searchParams.get('orden')).toBe('precio-asc');
     expect(u.hash).toBe('#abajo');
@@ -282,19 +282,23 @@ describe('vistaDeListado (lo que pinta la página SIN búsqueda)', () => {
   const productos = [prod('a'), prod('b', { badge: 'Oferta' }), prod('c')];
 
   it('la página y el índice salen en orden «Destacados»: el rótulo no miente sin buscar', () => {
-    const v = vistaDeListado(productos, 1);
+    const v = vistaDeListado(productos);
     expect(v.productos.map((p) => p.id)).toEqual(['b', 'a', 'c']);
     expect(v.indice.map((e) => e.id)).toEqual(['b', 'a', 'c']);
   });
 
-  it('pagina DESPUÉS de ordenar, y el índice es de TODO el listado', () => {
-    const muchos = Array.from({ length: POR_PAGINA + 2 }, (_, i) => prod(`p${i}`));
+  it('recorta DESPUÉS de ordenar, y el índice es de TODO el listado', () => {
+    const muchos = Array.from({ length: POR_TANDA + 2 }, (_, i) => prod(`p${i}`));
     muchos.push(prod('estrella', { badge: 'Nuevo' }));
-    const v1 = vistaDeListado(muchos, 1);
-    expect(v1.productos[0]!.id).toBe('estrella');
-    expect(v1.productos).toHaveLength(POR_PAGINA);
-    expect(v1.indice).toHaveLength(POR_PAGINA + 3);
-    expect(vistaDeListado(muchos, 2).productos).toHaveLength(3);
+    const v = vistaDeListado(muchos);
+    expect(v.productos[0]!.id).toBe('estrella');
+    expect(v.productos).toHaveLength(POR_TANDA);
+    expect(v.indice).toHaveLength(POR_TANDA + 3);
+    expect(vistaDeListado(muchos, Infinity).productos).toHaveLength(POR_TANDA + 3);
+  });
+
+  it('sincronizarUrl borra la `p` del paginado viejo', () => {
+    expect(sincronizarUrl('https://x.com/tienda/?q=taza&p=3', { q: 'taza', vista: 'destacados' })).toBe('https://x.com/tienda/?q=taza');
   });
 });
 

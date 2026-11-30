@@ -7,18 +7,18 @@
 // (Destacados · precio ↑ · precio ↓) y «Mostrar solo» (Personalizables · Con precio al
 // mayor). Un control, una elección a la vez (`Vista` en `lib/catalogo.ts`).
 //
-// Recibe los productos de SU página (24, completos, ya renderizados en el HTML) y el
-// ÍNDICE de todo el listado (lo mínimo de cada producto). Dos modos:
-//  - SIN búsqueda y en «Destacados»: manda el paginado estático (la página 2 es un
-//    archivo propio).
-//  - CON búsqueda, otro orden o un filtro: la isla trabaja sobre el ÍNDICE completo y
-//    pagina del lado del cliente (`?p=`), porque buscar sobre 24 productos mentiría sobre
-//    el resto.
+// Recibe la primera tanda (24, completos, ya renderizados en el HTML) y el ÍNDICE de todo
+// el listado (lo mínimo de cada producto). Dos modos, los dos de a tandas al bajar
+// (`useCargaProgresiva`, desde el 2026-11-30; antes era un paginado con `/pagina/<n>/`):
+//  - SIN búsqueda y en «Destacados»: las tarjetas completas del listado. Lo que todavía
+//    no llegó completo (API caída, solo hay lo horneado) sale del índice con `TarjetaIndice`.
+//  - CON búsqueda, otro orden o un filtro: la isla trabaja sobre el ÍNDICE completo,
+//    porque buscar sobre 24 productos mentiría sobre el resto.
 //
 // Los chips son ENLACES (`<a href>`), no estado: la categoría es la ruta, y así Google y
 // el visitante sin JS los siguen. En el cliente se les suman `?q`, `?orden` y `?solo`.
 //
-// La URL refleja la búsqueda (?q&orden&solo&p) y se restaura al cargar. Dos reglas que
+// La URL refleja la búsqueda (?q&orden&solo) y se restaura al cargar. Dos reglas que
 // costaron bugs en el sitio viejo, no reintroducir:
 //  1. NO sincronizar la URL antes de haber restaurado: con el estado aún vacío borraría
 //     los parámetros antes de leerlos. (`listo` lo impide.)
@@ -56,23 +56,18 @@ import {
   type Vista,
 } from '@/lib/catalogo';
 import {
-  conPagina,
   listadoGeneral,
   listadosDe,
-  paginaDe,
-  paginaDesdeUrl,
   raicesConProductos,
   rutaDeCategoria,
-  rutaDePagina,
   RUTA_GENERAL,
-  totalDePaginas,
   type EntradaIndice,
 } from '@/lib/paginacion';
 import type { ProductoVitrina } from '@/lib/producto';
 import { useEnVivo } from '@/lib/vivo';
-import Paginacion from './Paginacion';
 import TarjetaIndice from './TarjetaIndice';
 import TarjetaProducto from './TarjetaProducto';
+import { useCargaProgresiva } from './useCargaProgresiva';
 
 /**
  * Cuántas tarjetas de la grilla estática NO funden su foto.
@@ -97,7 +92,7 @@ export interface Raiz {
 }
 
 interface Props {
-  /** Los productos de ESTA página (completos), ya en orden «Destacados». */
+  /** La primera tanda del listado (completos), ya en orden «Destacados». */
   productos: ProductoVitrina[];
   /** Lo mínimo de TODOS los productos del listado (el general o la categoría). */
   indice: EntradaIndice[];
@@ -107,8 +102,6 @@ interface Props {
   /** null = el catálogo general. */
   cat: string | null;
   sub: string | null;
-  pagina: number;
-  paginas: number;
 }
 
 // El select de la marca (2026-11-27): píldora del MISMO alto, radio, borde y letra que los
@@ -147,11 +140,8 @@ function sinResultadosDe(solo: Solo, enCategoria: boolean): string {
  *
  * ⚠️ Si la API no contesta, se queda lo horneado. No se vacía la pantalla.
  */
-export default function Catalogo({ productos, indice, raices, info, cat, sub, pagina, paginas }: Props) {
-  const horneado = useMemo(
-    () => ({ productos, indice, paginas, raices }),
-    [productos, indice, paginas, raices],
-  );
+export default function Catalogo({ productos, indice, raices, info, cat, sub }: Props) {
+  const horneado = useMemo(() => ({ productos, indice, raices }), [productos, indice, raices]);
   const { datos: vivo } = useEnVivo(horneado, async () => {
     const [todos, categorias] = await Promise.all([fetchProductosCompletos(), fetchCategorias()]);
     const raicesVivas = raicesConProductos(categorias, todos).map(({ slug, nombre }) => ({ slug, nombre }));
@@ -161,14 +151,14 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
     // vacías). Se muestra vacía, NO lo horneado: conservarlo seguiría mostrando un
     // producto que el dueño acaba de apagar, que es justo lo que esto viene a arreglar.
     // Una caída de la API es otra cosa: ahí el fetch lanza y se conserva lo horneado.
-    if (!listado) return { productos: [], indice: [], paginas: 1, raices: raicesVivas };
-    return { ...vistaDeListado(listado.productos, pagina), paginas: listado.paginas, raices: raicesVivas };
+    if (!listado) return { productos: [], indice: [], raices: raicesVivas };
+    // En vivo llegan TODOS completos: la carga progresiva solo decide cuántos se pintan.
+    return { ...vistaDeListado(listado.productos, Infinity), raices: raicesVivas };
   });
 
   // El primer render (servidor Y cliente) usa el estado por defecto: así el HTML hidrata
   // sin discrepancias. La URL se aplica justo después, en el efecto.
   const [estado, setEstado] = useState<EstadoCatalogo>(ESTADO_INICIAL);
-  const [pag, setPag] = useState(1);
   const [listo, setListo] = useState(false);
   // La entrada escalonada es UN momento por página: solo la primera grilla estática la
   // lleva. Al buscar ese <div> se desmonta (el ref recibe null) y, si se limpia, vuelve a
@@ -186,44 +176,42 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
   useEffect(() => {
     const restaurado = estadoDesdeUrl(window.location.search);
     setEstado(restaurado);
-    setPag(hayBusqueda(restaurado) ? paginaDesdeUrl(window.location.search) : 1);
     setListo(true);
   }, []);
 
   // La búsqueda se aplica mientras se escribe: el índice ya está en memoria.
   const resultados = useMemo(() => (activo ? aplicar(vivo.indice, estado) : []), [activo, vivo.indice, estado]);
-  const totalResultados = totalDePaginas(resultados.length);
-  // Si la página guardada en el enlace ya no existe (el catálogo cambió), se acota.
-  const pagCliente = Math.min(pag, totalResultados);
+  const total = activo ? resultados.length : vivo.indice.length;
+  const { visibles, hayMas, centinela, reiniciar } = useCargaProgresiva(total);
 
   // La URL refleja SIEMPRE lo que se ve. Solo después de restaurar (regla 1).
   useEffect(() => {
     if (!listo) return;
-    const nueva = conPagina(sincronizarUrl(window.location.href, estado), activo ? pagCliente : 1);
+    const nueva = sincronizarUrl(window.location.href, estado);
     // ⚠️ Se REUSA `window.history.state`, nunca `null`. En esa entrada vive el estado del
     // router de `astro:transitions` (`{index, scrollX, scrollY}`), y su `onPopState`
     // arranca con `if (ev.state === null) return`: pisarlo con `null` deja la entrada
     // muda, así que al tocar ATRÁS la barra de direcciones cambia y la pantalla NO.
     if (nueva !== window.location.href) window.history.replaceState(window.history.state, '', nueva);
-  }, [estado, listo, activo, pagCliente]);
+  }, [estado, listo]);
 
   const buscar = useCallback((q: string) => {
     setEstado((e) => ({ ...e, q }));
-    setPag(1); // otra búsqueda, otro resultado: se vuelve a la primera
-  }, []);
+    reiniciar(); // otra búsqueda, otro resultado: se vuelve a la primera tanda
+  }, [reiniciar]);
   const cambiarVista = useCallback((vista: string) => {
     setEstado((e) => ({ ...e, vista: vista as Vista }));
-    setPag(1);
-  }, []);
+    reiniciar();
+  }, [reiniciar]);
   const limpiarBusqueda = useCallback(() => buscar(''), [buscar]);
   const verTodos = useCallback(() => cambiarVista('destacados'), [cambiarVista]);
-  const irAPagina = useCallback((n: number) => {
-    setPag(n);
-    document.getElementById('shopGrid')?.scrollIntoView({ block: 'start' });
-  }, []);
-
-  const total = activo ? resultados.length : vivo.indice.length;
-  const visiblesCliente = activo ? paginaDe(resultados, pagCliente) : [];
+  const visiblesCliente = activo ? resultados.slice(0, visibles) : [];
+  // Sin búsqueda se recorre el ÍNDICE (que es de todo el listado) y cada entrada se pinta
+  // con su producto completo si ya llegó: horneados los primeros 24, todos con el refresco
+  // en vivo. Si la API cae, lo que no vino horneado sale con `TarjetaIndice`, que dibuja lo
+  // mismo, en vez de quedar inalcanzable.
+  const completos = useMemo(() => new Map(vivo.productos.map((p) => [p.id, p])), [vivo.productos]);
+  const visiblesEstaticos = activo ? [] : vivo.indice.slice(0, visibles);
   // Sin resultados con un filtro puesto: ¿lo vacía el FILTRO o la búsqueda? Si el filtro
   // solo ya no encuentra nada, se dice eso y «Ver todos» lo quita; si el filtro sí tiene
   // productos y lo que no aparece es lo escrito, se ofrece limpiar la búsqueda (quitar el
@@ -231,17 +219,17 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
   const filtroVacio = esFiltro(estado.vista) && filtrarPorAtributo(vivo.indice, estado.vista).length === 0;
   // En una subcategoría el chip activo es su madre (`cat`). En «Sin categoría» no hay
   // chip propio (no es una categoría del negocio), así que no se marca ninguno.
-  // ⚠️ `aria-current="page"` solo cuando el chip lleva a ESTA misma página (la 1 de la
-  // categoría raíz o del general). En `/…/pagina/2/` o en una subcategoría el chip apunta a
-  // otra URL: ahí es `"true"` («el actual del conjunto»), no «esta página».
-  const marca = pagina === 1 && sub === null ? 'page' : 'true';
+  // ⚠️ `aria-current="page"` solo cuando el chip lleva a ESTA misma página (la categoría
+  // raíz o el general). En una subcategoría el chip apunta a otra URL (la de su madre): ahí
+  // es `"true"` («el actual del conjunto»), no «esta página».
+  const marca = sub === null ? 'page' : 'true';
   const chips = [{ ruta: RUTA_GENERAL, nombre: 'Todas', activo: cat === null }].concat(
     vivo.raices.map((r) => ({ ruta: rutaDeCategoria(r.slug), nombre: r.nombre, activo: r.slug === cat })),
   );
-  // El refresco puede dejar la página estática sin nada: el listado quedó vacío, o esta
-  // página N ya no existe porque el catálogo se achicó. Una grilla vacía muda no dice nada.
+  // El refresco puede dejar el listado sin nada. Una grilla vacía muda no dice nada.
   const sinProductos = vivo.indice.length === 0;
-  const paginaQueNoExiste = !sinProductos && vivo.productos.length === 0;
+  // Nodo vacío al final de la grilla: cuando se acerca a la pantalla, llega otra tanda.
+  const centinelaDeTanda = hayMas ? <div ref={centinela} aria-hidden="true" /> : null;
 
   return (
     <div className="container">
@@ -322,13 +310,6 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
             <p className="dim">Estamos preparando el catálogo. Mientras tanto, escríbenos y cotizamos tu pieza.</p>
           </div>
         )
-      ) : !activo && paginaQueNoExiste ? (
-        <div className="shop-state" id="shopGrid">
-          <strong>Esta página del catálogo ya no existe.</strong>
-          <Button asChild className="mt-3.5 h-10 px-[18px]">
-            <a href={rutaDePagina(cat, sub, 1)}>Ir a la página 1</a>
-          </Button>
-        </div>
       ) : !activo ? (
         <>
           <div
@@ -336,11 +317,16 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
             className={`grid shop-grid${yaEntro.current ? '' : ' entrada-grid'}`}
             id="shopGrid"
           >
-            {vivo.productos.map((p, i) => (
-              <TarjetaProducto key={p.id} producto={p} tasa={info.rate} prioridad={i < COLUMNAS_PRIMERA_FILA} />
-            ))}
+            {visiblesEstaticos.map((e, i) => {
+              const p = completos.get(e.id);
+              return p ? (
+                <TarjetaProducto key={e.id} producto={p} tasa={info.rate} prioridad={i < COLUMNAS_PRIMERA_FILA} />
+              ) : (
+                <TarjetaIndice key={e.id} entrada={e} tasa={info.rate} />
+              );
+            })}
           </div>
-          <Paginacion actual={pagina} total={vivo.paginas} cat={cat} sub={sub} />
+          {centinelaDeTanda}
         </>
       ) : resultados.length > 0 ? (
         <>
@@ -349,7 +335,7 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub, pa
               <TarjetaIndice key={e.id} entrada={e} tasa={info.rate} />
             ))}
           </div>
-          <Paginacion actual={pagCliente} total={totalResultados} cat={cat} sub={sub} onIr={irAPagina} />
+          {centinelaDeTanda}
         </>
       ) : esFiltro(estado.vista) && filtroVacio ? (
         <div className="shop-state" id="shopGrid">

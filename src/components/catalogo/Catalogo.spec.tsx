@@ -9,9 +9,11 @@
  * ⚠️ jsdom no tiene layout ni CSS: nada de geometría acá (eso se midió en el navegador).
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import Catalogo from './Catalogo';
 import { vistaDeListado } from '@/lib/catalogo';
+import { POR_TANDA } from '@/lib/paginacion';
 import { adapt } from '@/lib/producto';
 import type { InfoApi } from '@/lib/api';
 
@@ -30,6 +32,45 @@ beforeAll(() => {
   Element.prototype.releasePointerCapture ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
 });
+
+/**
+ * jsdom no tiene `IntersectionObserver`. Este doble guarda los observadores vivos y
+ * `llegarAlFinal()` los dispara como si el centinela entrara en pantalla. A propósito NO
+ * dispara al observar: así cada llamada es UNA tanda y el test cuenta exacto.
+ */
+const observadores = new Set<{ cb: IntersectionObserverCallback; nodos: Set<Element> }>();
+class ObservadorFalso {
+  private registro: { cb: IntersectionObserverCallback; nodos: Set<Element> };
+  constructor(cb: IntersectionObserverCallback) {
+    this.registro = { cb, nodos: new Set() };
+    observadores.add(this.registro);
+  }
+  observe(nodo: Element) {
+    this.registro.nodos.add(nodo);
+  }
+  unobserve(nodo: Element) {
+    this.registro.nodos.delete(nodo);
+  }
+  disconnect() {
+    observadores.delete(this.registro);
+  }
+  takeRecords() {
+    return [];
+  }
+}
+function llegarAlFinal() {
+  act(() => {
+    for (const o of [...observadores]) {
+      const entradas = [...o.nodos].map((target) => ({ target, isIntersecting: true }) as IntersectionObserverEntry);
+      if (entradas.length > 0) o.cb(entradas, {} as IntersectionObserver);
+    }
+  });
+}
+beforeEach(() => {
+  observadores.clear();
+  vi.stubGlobal('IntersectionObserver', ObservadorFalso);
+});
+afterEach(() => vi.unstubAllGlobals());
 
 const info: InfoApi = { businessName: 'Banano Lab', whatsappPhone: null, currency: 'USD', rate: null, storageReady: false };
 
@@ -52,25 +93,10 @@ function irA(ruta: string) {
   window.history.replaceState({ ...window.history.state, ...ESTADO_ROUTER }, '', ruta);
 }
 
-function montar({
-  cat = null as string | null,
-  sub = null as string | null,
-  pagina = 1,
-  paginas = 1,
-  lista = productos,
-} = {}) {
-  const vista = vistaDeListado(lista, pagina);
+function montar({ cat = null as string | null, sub = null as string | null, lista = productos } = {}) {
+  const vista = vistaDeListado(lista);
   return render(
-    <Catalogo
-      productos={vista.productos}
-      indice={vista.indice}
-      raices={raices}
-      info={info}
-      cat={cat}
-      sub={sub}
-      pagina={pagina}
-      paginas={paginas}
-    />,
+    <Catalogo productos={vista.productos} indice={vista.indice} raices={raices} info={info} cat={cat} sub={sub} />,
   );
 }
 
@@ -160,17 +186,6 @@ describe('Catalogo: buscador, chips y orden arriba', () => {
     expect(screen.getByRole('link', { name: 'Llaveros' })).toHaveAttribute('aria-current', 'true');
   });
 
-  it('en /…/pagina/N/ el chip activo lleva aria-current="true", no "page"', () => {
-    montar({ cat: 'navidad', pagina: 2, paginas: 2 });
-    expect(screen.getByRole('link', { name: 'Navidad' })).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByRole('link', { name: 'Todas' })).not.toHaveAttribute('aria-current');
-  });
-
-  it('en el general paginado, «Todas» también lleva "true"', () => {
-    montar({ pagina: 2, paginas: 2 });
-    expect(screen.getByRole('link', { name: 'Todas' })).toHaveAttribute('aria-current', 'true');
-  });
-
   it('al buscar, los chips llevan la búsqueda a la otra categoría', () => {
     montar();
     fireEvent.change(campo(), { target: { value: 'taza' } });
@@ -225,16 +240,6 @@ describe('Catalogo: estados vacíos de la página estática', () => {
     expect(contador()).toBe('0 productos');
   });
 
-  it('una página N que ya no existe ofrece volver a la página 1 del listado', () => {
-    montar({ cat: 'navidad', pagina: 3, paginas: 3 });
-    expect(screen.getByText('Esta página del catálogo ya no existe.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ir a la página 1' })).toHaveAttribute('href', '/tienda/navidad/');
-  });
-
-  it('en el general, la página 1 es /tienda/', () => {
-    montar({ pagina: 2, paginas: 2 });
-    expect(screen.getByRole('link', { name: 'Ir a la página 1' })).toHaveAttribute('href', '/tienda/');
-  });
 });
 
 /**
@@ -389,5 +394,72 @@ describe('Catalogo: el refresco en vivo con la API respondiendo', () => {
     await waitFor(() => expect(screen.getByText('Por ahora no hay productos en esta categoría.')).toBeInTheDocument());
     expect(screen.queryAllByRole('article')).toHaveLength(0);
     expect(contador()).toBe('0 productos');
+  });
+});
+
+/**
+ * Carga progresiva (2026-11-30): ya no hay paginado. Las páginas `/pagina/N/` solo
+ * existían si el catálogo tenía más de 24 productos EL DÍA DEL BUILD; el refresco en vivo
+ * veía 26 y enlazaba a una página 2 que daba 404. Ahora la grilla muestra una tanda de
+ * `POR_TANDA` y agrega otra cuando el centinela llega a la pantalla.
+ */
+describe('Catalogo: carga progresiva al bajar', () => {
+  const pieza = (i: number) => adapt({ slug: `pieza-${i}`, name: `Pieza ${i}`, priceUsd: 5 + i, minQty: 1 });
+  const muchas = (n: number) => Array.from({ length: n }, (_, i) => pieza(i + 1));
+
+  it('con más de una tanda muestra la primera y agrega la siguiente al llegar al final', () => {
+    montar({ lista: muchas(POR_TANDA + 6) });
+    expect(nombres()).toHaveLength(POR_TANDA);
+    expect(contador()).toBe(`${POR_TANDA + 6} productos`);
+    llegarAlFinal();
+    expect(nombres()).toHaveLength(POR_TANDA + 6);
+  });
+
+  it('con la API caída, lo que no vino horneado sale del índice (no se pierde nada)', () => {
+    // Lo horneado trae solo la primera tanda completa; el índice, todo el listado.
+    montar({ lista: muchas(POR_TANDA + 2) });
+    llegarAlFinal();
+    expect(nombres().slice(-2)).toEqual([`Pieza ${POR_TANDA + 1}`, `Pieza ${POR_TANDA + 2}`]);
+  });
+
+  it('no queda ningún paginado: ni la navegación ni enlaces a /pagina/', () => {
+    const { container } = montar({ lista: muchas(POR_TANDA * 3) });
+    expect(screen.queryByRole('navigation', { name: 'Paginación' })).toBeNull();
+    expect(container.querySelector('a[href*="/pagina/"]')).toBeNull();
+  });
+
+  it('la búsqueda también carga de a tandas, y buscar otra cosa vuelve a la primera', () => {
+    montar({ lista: muchas(POR_TANDA * 3) });
+    fireEvent.change(campo(), { target: { value: 'pieza' } });
+    expect(nombres()).toHaveLength(POR_TANDA);
+    llegarAlFinal();
+    expect(nombres()).toHaveLength(POR_TANDA * 2);
+    fireEvent.change(campo(), { target: { value: 'piez' } });
+    expect(nombres()).toHaveLength(POR_TANDA);
+  });
+
+  it('un ?p= viejo en la URL se ignora y se borra', async () => {
+    irA('/tienda/?q=pieza&p=3');
+    montar({ lista: muchas(POR_TANDA * 3) });
+    await waitFor(() => expect(window.location.search).toBe('?q=pieza'));
+    expect(nombres()).toHaveLength(POR_TANDA);
+  });
+
+  it('lo HORNEADO trae solo la primera tanda, aunque el servidor no tenga IntersectionObserver', () => {
+    // ⚠️ En el build (node) `IntersectionObserver` no existe. La primera versión lo leyó en
+    // el render, horneó las 26 tarjetas y el navegador hidrató con 24: error #418 de React
+    // (desajuste de hidratación) en cada carga del catálogo. Medido el 2026-11-30.
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const vista = vistaDeListado(muchas(POR_TANDA + 5));
+    const html = renderToStaticMarkup(
+      <Catalogo productos={vista.productos} indice={vista.indice} raices={raices} info={info} cat={null} sub={null} />,
+    );
+    expect(html.match(/<article/g)).toHaveLength(POR_TANDA);
+  });
+
+  it('sin IntersectionObserver (navegador viejo) muestra todo de una vez', () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    montar({ lista: muchas(POR_TANDA + 5) });
+    expect(nombres()).toHaveLength(POR_TANDA + 5);
   });
 });

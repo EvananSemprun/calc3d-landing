@@ -1,11 +1,11 @@
 ---
-/** `/tienda/<categoria>/<subcategoria>/`: la página 1 de una subcategoría. */
+/** `/tienda/<categoria>/<subcategoria>/`: una subcategoría. */
 import ListadoCatalogo from '../../../../components/catalogo/ListadoCatalogo.astro';
 import { rutasDeListado } from '../../../../lib/tienda-build';
 
-export const getStaticPaths = () => rutasDeListado({ subcategoria: true, paginas: false });
+export const getStaticPaths = () => rutasDeListado({ subcategoria: true });
 
 const { listado, info, raices } = Astro.props;
 ---
 
-<ListadoCatalogo listado={listado} pagina={1} info={info} raices={raices} />
+<ListadoCatalogo listado={listado} info={info} raices={raices} />
