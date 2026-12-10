@@ -1,11 +1,16 @@
 // Buscador de la tienda. Capa fina sobre `lib/indice-busqueda` (donde está la lógica y
-// los tests): pide el índice la primera vez que se enfoca el campo y filtra en el
+// los tests): arma el índice la primera vez que se enfoca el campo y filtra en el
 // navegador. Si el JS falla, el campo simplemente no hace nada y el resto del sitio anda.
+//
+// ⚠️ Desde el 2026-12-10 el índice sale de la API (el MISMO pedido compartido que usan las
+// demás islas), no de un `/indice-busqueda.json` del build: un producto recién cargado en
+// el panel se encuentra sin reconstruir el sitio.
 import { useEffect, useId, useRef, useState } from 'react';
 import { navigate } from 'astro:transitions/client';
 import { Input } from '@/components/ui/input';
-import { buscar, type EntradaBusqueda } from '@/lib/indice-busqueda';
+import { buscar, indiceDeBusqueda, type EntradaBusqueda } from '@/lib/indice-busqueda';
 import { rutaFicha } from '@/lib/producto';
+import { productosEnVivo } from '@/lib/tienda-vivo';
 
 type Estado = 'sin-pedir' | 'cargando' | 'listo' | 'error';
 
@@ -21,13 +26,9 @@ export default function Buscador() {
   const pedirIndice = () => {
     if (estado !== 'sin-pedir' && estado !== 'error') return;
     setEstado('cargando');
-    fetch('/indice-busqueda.json')
-      .then((r) => {
-        if (!r.ok) throw new Error(String(r.status));
-        return r.json() as Promise<EntradaBusqueda[]>;
-      })
-      .then((datos) => {
-        setIndice(datos);
+    productosEnVivo()
+      .then((productos) => {
+        setIndice(indiceDeBusqueda(productos));
         setEstado('listo');
       })
       .catch(() => setEstado('error'));

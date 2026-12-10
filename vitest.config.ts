@@ -40,7 +40,11 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   resolve: {
-    alias: { '@': path.resolve(import.meta.dirname, './src') },
+    alias: {
+      '@': path.resolve(import.meta.dirname, './src'),
+      // Módulo virtual de Astro: fuera de Astro no resuelve (ver el doble).
+      'astro:transitions/client': path.resolve(import.meta.dirname, './src/test/astro-transitions-client.ts'),
+    },
   },
   test: {
     projects: [
