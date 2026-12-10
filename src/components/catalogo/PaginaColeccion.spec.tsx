@@ -51,4 +51,30 @@ describe('PaginaColeccion', () => {
     await waitFor(() => expect(fetchColeccionPorSlug).toHaveBeenCalled());
     expect(screen.getByText('Pieza viejo')).toBeTruthy();
   });
+
+  describe('sin nada horneado (la página fija de /coleccion/<slug>/, 2026-12-10)', () => {
+    const ir = (ruta: string) => window.history.replaceState(window.history.state, '', ruta);
+
+    it('saca el slug de la URL y pinta la colección', async () => {
+      ir('/coleccion/regalos/');
+      fetchColeccionPorSlug.mockResolvedValue(coleccion(['a']));
+      render(<PaginaColeccion inicial={null} tasa={null} />);
+      await waitFor(() => expect(screen.getByText('Pieza a')).toBeTruthy());
+      expect(fetchColeccionPorSlug).toHaveBeenLastCalledWith('regalos');
+      ir('/');
+    });
+
+    it('mientras viaja la respuesta muestra que está cargando, no una página en blanco', () => {
+      fetchColeccionPorSlug.mockReturnValue(new Promise(() => {}));
+      render(<PaginaColeccion inicial={null} slug="regalos" tasa={null} />);
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando la colección…');
+    });
+
+    it('con la API caída avisa y ofrece reintentar', async () => {
+      fetchColeccionPorSlug.mockRejectedValue(new Error('caída'));
+      render(<PaginaColeccion inicial={null} slug="regalos" tasa={null} />);
+      await waitFor(() => expect(screen.getByText('No pudimos cargar la colección.')).toBeTruthy());
+      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
+    });
+  });
 });

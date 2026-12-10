@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import TarjetaProducto from './TarjetaProducto';
+import { buttonVariants } from '@/components/ui/button';
 import { fetchColeccionPorSlug, type TasaApi } from '@/lib/api';
 import type { ColeccionPortada } from '@/lib/portada';
 import { useEnVivo } from '@/lib/vivo';
@@ -33,7 +34,7 @@ export default function PaginaColeccion({
     (typeof location !== 'undefined'
       ? decodeURIComponent(location.pathname.replace(/^\/coleccion\//, '').replace(/\/+$/, ''))
       : '');
-  const { datos, noExiste } = useEnVivo(inicial, () => fetchColeccionPorSlug(elSlug));
+  const { datos, noExiste, error } = useEnVivo(inicial, () => fetchColeccionPorSlug(elSlug));
 
   // La pestaña acompaña a la colección cuando la página no se generó para ella.
   useEffect(() => {
@@ -52,7 +53,27 @@ export default function PaginaColeccion({
       </div>
     );
   }
-  if (!datos) return null;
+  // ⚠️ Sin nada horneado (la página fija, desde el 2026-12-10) nunca queda en blanco:
+  // o está cargando, o se dice que la API no contestó.
+  if (!datos) {
+    return error ? (
+      <div className="shop-state container">
+        <strong>No pudimos cargar la colección.</strong>
+        <button type="button" className={buttonVariants({ size: 'lg' })} onClick={() => location.reload()}>
+          Reintentar
+        </button>
+      </div>
+    ) : (
+      <div className="shop-state container" role="status">
+        <span className="sr-only">Cargando la colección…</span>
+        <div className="grid shop-grid mt-6 esqueleto">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="esqueleto-barra aspect-square" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const unaSolaCategoria = new Set(datos.productos.map((p) => p.cat)).size <= 1;
 
