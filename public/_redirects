@@ -1,0 +1,18 @@
+# Direcciones que la tienda arma en el navegador (desde el 2026-12-10).
+#
+# Ya no hay una página por categoría, producto o colección en el build: cada familia la
+# atiende UNA página fija que lee la dirección y le pide los datos a la API. Así lo que
+# el dueño carga en el panel se ve sin reconstruir el sitio.
+#
+# ⚠️ Cloudflare Pages aplica estas reglas ANTES que los archivos. Ninguna puede atrapar una
+# página real (/, /tienda/, /impresion-3d/, /_astro/...). Lo vigila src/redirects.spec.ts.
+# ⚠️ `astro preview` no lee este archivo: se prueba en una vista previa de Pages.
+
+/tienda/:cat/:sub/   /cascaras/categoria/   200
+/tienda/:cat/:sub    /cascaras/categoria/   200
+/tienda/:cat/        /cascaras/categoria/   200
+/tienda/:cat         /cascaras/categoria/   200
+/producto/:slug/     /cascaras/producto/    200
+/producto/:slug      /cascaras/producto/    200
+/coleccion/:slug/    /cascaras/coleccion/   200
+/coleccion/:slug     /cascaras/coleccion/   200

@@ -78,24 +78,3 @@ export function cargarTienda(): Promise<DatosTienda> {
   }));
   return pendiente;
 }
-
-/**
- * El `getStaticPaths` de las dos rutas de listado de categoría, en un solo lugar.
- * `subcategoria`: los listados de subcategoría (si no, los de categoría raíz).
- *
- * Hasta el 2026-11-30 había además `/pagina/<n>/` para cada listado. Se quitaron: solo
- * existían si el listado pasaba de 24 productos EL DÍA DEL BUILD, y el refresco en vivo
- * enlazaba a una página 2 que daba 404. Ahora la isla carga de a tandas al bajar.
- */
-export async function rutasDeListado({ subcategoria }: { subcategoria: boolean }) {
-  const { listados, info, raices } = await cargarTienda();
-  return listados
-    .filter((l) => (l.sub !== null) === subcategoria)
-    .map((listado) => ({
-      params: {
-        categoria: listado.cat,
-        ...(subcategoria ? { subcategoria: listado.sub as string } : {}),
-      },
-      props: { listado, info, raices },
-    }));
-}

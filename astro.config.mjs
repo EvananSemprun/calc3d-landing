@@ -14,9 +14,10 @@ export default defineConfig({
   site: env.PUBLIC_SITE_URL || undefined,
   integrations: [
     react(),
-    // Fuera del sitemap: la categoría sin clasificar y la CÁSCARA /p/ (que además es
-    // noindex — pedirle a Google que la visite y que no la indexe es contradictorio).
-    sitemap({ filter: (pagina) => !/\/tienda\/sin-categoria\/|\/p\/$/.test(pagina) }),
+    // Fuera del sitemap: las páginas FIJAS de /cascaras/ (desde el 2026-12-10 atienden
+    // categorías, fichas y colecciones; son noindex — pedirle a Google que visite una y no
+    // la indexe es contradictorio).
+    sitemap({ filter: (pagina) => !/\/cascaras\//.test(pagina) }),
   ],
   server: { port: 5182 },
   vite: {

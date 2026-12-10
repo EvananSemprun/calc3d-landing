@@ -1,141 +1,60 @@
 ---
 /**
- * Una pantalla de catálogo. Desde el 2026-11-26 (decisión del dueño) es la
- * MISMA para los dos casos:
- *  - GENERAL (`/tienda/`): todos los productos visibles. h1
- *    «Catálogo», sin migas de categoría ni banner.
- *  - CATEGORÍA o SUBCATEGORÍA (`/tienda/<cat>/…`): la misma pantalla con esa categoría
- *    ya elegida, con su <title>, descripción, canónica, migas y banner propios, y las
- *    subcategorías como insignias.
+ * El catálogo GENERAL (`/tienda/`): todos los productos visibles. El HTML trae la primera
+ * tanda (24); la isla agrega el resto al bajar.
  *
- * Cada pantalla lleva su <title>, descripción y canónica propios. El HTML trae la primera
- * tanda (24); la isla agrega el resto al bajar (sin rutas `/pagina/<n>/` desde 2026-11-30).
+ * ⚠️ Hasta el 2026-12-10 también pintaba las páginas de categoría. Desde entonces esas las
+ * arma el navegador (`CatalogoPorRuta` + `CabeceraCategoria`, servidas por
+ * `/cascaras/categoria/`): con el build, una categoría nueva daba 404 hasta el próximo
+ * despliegue.
  */
 import Base from '../../layouts/Base.astro';
 import Catalogo from './Catalogo';
 import CtaCotizar from '../CtaCotizar.astro';
-import LinkButton from '../LinkButton.astro';
-import { Badge } from '../ui/badge';
-import BannerCategoriaEnVivo from '../banners/BannerCategoriaEnVivo';
 import type { InfoApi } from '../../lib/api';
-import { bannerDeCategoria } from '@/lib/banner';
 import { vistaDeListado } from '../../lib/catalogo';
-import { RUTA_GENERAL, rutaDeCategoria, type ListadoCatalogo } from '../../lib/paginacion';
-import { cargarTienda } from '@/lib/tienda-build';
+import { RUTA_GENERAL, type ListadoGeneral } from '../../lib/paginacion';
 
 interface Props {
-  listado: ListadoCatalogo;
+  listado: ListadoGeneral;
   info: InfoApi;
   raices: { slug: string; nombre: string }[];
 }
 
 const { listado, info, raices } = Astro.props;
-// `cargarTienda` memoiza: pedir los banners acá no cuesta una consulta más.
-const { banners: todosLosBanners } = await cargarTienda();
-
-const { cat, sub, productos } = listado;
+const { productos } = listado;
 // La primera tanda y el índice salen en orden «Destacados», el MISMO que rederiva la isla.
 // Solo se hornea la primera tanda completa: el resto lo pinta la isla al bajar.
 const vista = vistaDeListado(productos);
 // Los chips solo necesitan slug y nombre: el `n` de cada raíz no viaja a la isla.
 const chips = raices.map(({ slug, nombre }) => ({ slug, nombre }));
 
-const n = `${productos.length} producto${productos.length === 1 ? '' : 's'}`;
-const general = listado.cat === null ? listado : null;
-const deCategoria = listado.cat === null ? null : listado;
-
-const titulo = deCategoria
-  ? `${deCategoria.nombre}${deCategoria.nombreMadre ? ` · ${deCategoria.nombreMadre}` : ''} — ${info.businessName}`
-  : `Catálogo — ${info.businessName}`;
-const descripcion = deCategoria
-  ? `${deCategoria.nombre}${deCategoria.nombreMadre ? ` (${deCategoria.nombreMadre})` : ''}: ${n} ` +
-    `de impresión 3D hechos a pedido en nuestro taller.`
-  : `Llaveros, identificadores, soportes, decoración y regalos personalizados, fabricados en impresión 3D en nuestro taller.`;
+const titulo = `Catálogo — ${info.businessName}`;
+const descripcion = `Llaveros, identificadores, soportes, decoración y regalos personalizados, fabricados en impresión 3D en nuestro taller.`;
 ---
 
 <Base
   title={titulo}
   description={descripcion}
-  canonical={cat === null ? RUTA_GENERAL : rutaDeCategoria(cat, sub)}
+  canonical={RUTA_GENERAL}
   categorias={raices}
-  noindex={deCategoria?.sinCategoria ?? false}
 >
   <section class="shop-head">
     <div class="container">
-      {
-        deCategoria && (
-          <nav class="crumbs" aria-label="Ruta">
-            <a href="/tienda/">Tienda</a>
-            <span>/</span>
-            {deCategoria.sub ? (
-              <>
-                <a href={rutaDeCategoria(deCategoria.cat)}>{deCategoria.nombreMadre}</a>
-                <span>/</span>
-                <span class="dim">{deCategoria.nombre}</span>
-              </>
-            ) : (
-              <span class="dim">{deCategoria.nombre}</span>
-            )}
-          </nav>
-        )
-      }
       <span class="kicker">Catálogo · Impresión 3D</span>
-      {
-        deCategoria && (
-          <BannerCategoriaEnVivo
-            inicial={bannerDeCategoria(todosLosBanners, deCategoria.sub ?? deCategoria.cat)}
-            slug={deCategoria.sub ?? deCategoria.cat}
-            client:load
-          />
-        )
-      }
-      <h1 class="h1 text-balance">{deCategoria ? deCategoria.nombre : 'Catálogo'}</h1>
-      {
-        general && (
-          <p class="lead">
-            {/*
-              En el teléfono va la versión corta (decisión del dueño, 2026-11-27): la larga
-              ocupaba 4 renglones y empujaba el primer producto debajo de la pantalla. El
-              corte es el mismo de 560 px que usa el resto del catálogo. La larga sigue en
-              escritorio y en la meta description, que es lo que lee Google.
-            */}
-            <span class="max-[560px]:hidden">
-              Llaveros, identificadores, soportes, decoración y regalos. Todo personalizable, fabricado en nuestro taller.
-            </span>
-            <span class="hidden max-[560px]:inline">Todo personalizable, hecho en nuestro taller.</span>
-          </p>
-        )
-      }
-      {/*
-        La salida sube UN nivel, no dos: desde una subcategoría vuelve a su madre (el
-        dueño pidió este botón porque la salida no se veía; mandarlo a `/tienda/` se
-        saltea la madre, que es justo la pantalla que se estaba buscando). En una
-        categoría raíz ya no hay botón: el chip «Todas» de la barra cumple esa función.
-      */}
-      {
-        deCategoria?.sub && (
-          <div class="mt-5">
-            <LinkButton href={rutaDeCategoria(deCategoria.cat)} variant="outline" grande={false}>
-              ← {deCategoria.nombreMadre}
-            </LinkButton>
-          </div>
-        )
-      }
-      {
-        deCategoria && deCategoria.hijas.length > 0 && (
-          <ul class="mt-6 flex flex-wrap gap-2.5" aria-label={`Subcategorías de ${deCategoria.nombre}`}>
-            {deCategoria.hijas.map((h) => (
-              <li>
-                <a href={rutaDeCategoria(deCategoria.cat, h.slug)}>
-                  <Badge className="border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:border-primary hover:text-primary">
-                    {h.nombre} · {h.n}
-                  </Badge>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )
-      }
+      <h1 class="h1 text-balance">Catálogo</h1>
+      <p class="lead">
+        {/*
+          En el teléfono va la versión corta (decisión del dueño, 2026-11-27): la larga
+          ocupaba 4 renglones y empujaba el primer producto debajo de la pantalla. El
+          corte es el mismo de 560 px que usa el resto del catálogo. La larga sigue en
+          escritorio y en la meta description, que es lo que lee Google.
+        */}
+        <span class="max-[560px]:hidden">
+          Llaveros, identificadores, soportes, decoración y regalos. Todo personalizable, fabricado en nuestro taller.
+        </span>
+        <span class="hidden max-[560px]:inline">Todo personalizable, hecho en nuestro taller.</span>
+      </p>
     </div>
   </section>
 
@@ -150,8 +69,8 @@ const descripcion = deCategoria
       indice={vista.indice}
       raices={chips}
       info={info}
-      cat={cat}
-      sub={sub}
+      cat={null}
+      sub={null}
     />
   </section>
 

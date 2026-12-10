@@ -78,11 +78,11 @@ const conImgQue = (clase: string, attr: string): string[] =>
 const cuantas = (html: string, re: RegExp) => html.match(re)?.length ?? 0;
 
 /**
- * Los listados de categoría del build (`/tienda/<cat>/`), que es donde vive la grilla
- * estática con `COLUMNAS_PRIMERA_FILA`. `readdirSync` devuelve `\` en Windows.
+ * El listado horneado (`/tienda/`), que es donde vive la grilla estática con
+ * `COLUMNAS_PRIMERA_FILA`. Desde el 2026-12-10 es el ÚNICO: las categorías se arman en el
+ * navegador. `readdirSync` devuelve `\` en Windows.
  */
-const listados = () =>
-  paginas().filter((pg) => /^tienda[\\/][^\\/]+[\\/]index\.html$/.test(pg.ruta));
+const listados = () => paginas().filter((pg) => /^tienda[\\/]index\.html$/.test(pg.ruta));
 
 describe('el HTML horneado no esconde ninguna foto', () => {
   it('hay un `dist/` construido que verificar', () => {
@@ -177,16 +177,25 @@ describe('el HTML horneado no esconde ninguna foto', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('la foto grande de la ficha NO está marcada para fundirse', () => {
-    // No es el mismo riesgo que los de arriba (esto no esconde nada), pero es la otra
-    // decisión que no se reabre: medido el 2026-11-09, `.pdp-main` ES el elemento del LCP
-    // de la ficha y tarda 11,4 s con la red frenada. Una imagen en `opacity: 0` no es
-    // candidata a LCP, así que fundirla le sumaría el cruce a un LCP que ya es malo.
-    // `data-fundir` es lo que `<Foto>` deja de poner cuando lleva `prioridad`.
-    expect(
-      conImgQue('pdp-main', 'data-fundir'),
-      'En estas fichas `.pdp-main` salió con `data-fundir`: le quitaron `prioridad`. Es ' +
-        'el elemento del LCP de la ficha y fundirlo lo retrasa. No se le quita.',
-    ).toEqual([]);
+  // La prohibición de fundir `.pdp-main` vivía acá; desde el 2026-12-10 el build no hornea
+  // fichas, así que la sostiene solo `ficha/Galeria.spec.tsx` (sobre el render).
+});
+
+describe('las páginas fijas reemplazan a las del build (2026-12-10)', () => {
+  const rutas = () => paginas().map((pg) => pg.ruta.replace(/\\/g, '/'));
+
+  it('no queda ninguna página de categoría, ficha ni colección horneada', () => {
+    const horneadas = rutas().filter((r) => /^(tienda\/[^/]+|producto|coleccion)\/.*index\.html$/.test(r));
+    expect(horneadas, 'Estas páginas tapan a su página fija o quedan viejas al cargar en el panel.').toEqual([]);
+  });
+
+  it('existen las tres páginas fijas', () => {
+    for (const cascara of ['categoria', 'producto', 'coleccion']) {
+      expect(rutas()).toContain(`cascaras/${cascara}/index.html`);
+    }
+  });
+
+  it('el `_redirects` viaja al `dist/`', () => {
+    expect(existsSync(join(DIST, '_redirects'))).toBe(true);
   });
 });
