@@ -11,6 +11,52 @@ El repo se llama `calc3d-landing`, pero el contenido es la **tienda** (el ex
 (`https://github.com/EvananSemprun/calc3d-landing.git`). Por eso el `package.json` sigue
 diciendo `@calc3d/store`.
 
+## ⚠️ La tienda se arma en el NAVEGADOR (2026-12-10) — leer antes que lo de abajo
+
+**Decisión del dueño (2026-12-10): lo que carga en el panel tiene que verse sin reconstruir
+el sitio, aunque se pierda el SEO de categorías, fichas y colecciones.** El disparador:
+creó categorías y **6 de 11 daban 404** en producción porque el build era anterior.
+
+- **Ya NO hay una página por categoría, producto o colección en el build.** Cada familia la
+  atiende UNA página fija en `src/pages/cascaras/` (`categoria`, `producto`, `coleccion`),
+  `noindex` y fuera del sitemap. **`public/_redirects`** reescribe (200)
+  `/tienda/:cat[/:sub]`, `/producto/:slug` y `/coleccion/:slug` (con y sin barra final) a
+  su página fija, y la isla lee la dirección real de `location.pathname`.
+  - `CatalogoPorRuta` (+ `CabeceraCategoria`, `EsqueletoCatalogo`, `lib/resolver-categoria.ts`)
+  - `FichaPorRuta` (con `FichaEnVivo` y `RelacionadosEnVivo`)
+  - `PaginaColeccion` con `inicial={null}` (ahora con esqueleto y «Reintentar»)
+- **Siguen horneadas** `/`, `/tienda/` (el catálogo general), `/impresion-3d/` y la 404.
+  ⚠️ **Ninguna regla de `_redirects` puede atraparlas**: Pages aplica `_redirects` ANTES
+  que los archivos (incidente del 2026-11-08). Lo vigila **`src/redirects.spec.ts`**, con
+  un emparejador escrito en el test; su límite está dicho ahí y lo cubre la prueba en una
+  vista previa de Pages (`astro preview` NO lee `_redirects`).
+- **Categoría sin productos publicados**: sigue escondida en chips y pie, y su dirección dice
+  «Por ahora no hay productos en esta categoría.» con «Ver el catálogo» (decisión del
+  dueño). «No existe» = el slug no está en `listadosDe` NI en las categorías de la API.
+- **Pedidos compartidos**: toda isla pide a la API por `lib/tienda-vivo.ts`
+  (`productosEnVivo`, `completosEnVivo`, `categoriasEnVivo`, `infoEnVivo`,
+  `bannersEnVivo`), que comparte UNA petición por recurso con `lib/una-vez.ts`.
+  ⚠️ **Vence a los 10 s**: el `ClientRouter` conserva el módulo al navegar, y guardado para
+  siempre volvería a esconder lo nuevo. Una carga fallida se olvida en el acto.
+  `src/test/setup-dom.ts` llama `olvidarTodo()` después de cada test.
+- **El buscador** arma su índice desde la API (`productosEnVivo` + `indiceDeBusqueda`);
+  `pages/indice-busqueda.json.ts` se borró. **Los enlaces del pie** los refresca
+  `CategoriasDelPie` (`client:idle`).
+- **Se borraron**: `tienda/[categoria]/…`, `producto/[slug].astro`, `coleccion/[slug].astro`,
+  `RescatarProducto`, `RescatarColeccion`, el `<script is:inline>` de la 404 y
+  `rutasDeListado`. `ListadoCatalogo.astro` quedó solo para el general.
+- **Lo que se pierde, aceptado**: título/descripción/JSON-LD de fichas y categorías en el
+  HTML, y la vista previa al compartir un enlace por WhatsApp (sale la marca sola).
+- `vitest.config.ts` aliasa `astro:transitions/client` a `src/test/astro-transitions-client.ts`
+  (módulo virtual de Astro; sin eso el buscador no se podía testear).
+- Plan: `docs/superpowers/plans/2026-12-10-tienda-sin-build.md`; spec en
+  `calc3d-api/docs/superpowers/specs/2026-12-10-tienda-sin-build-design.md`.
+
+**Las secciones de abajo que hablan de `getStaticPaths` para categorías/fichas, del rescate
+de la 404 y de «El build hornea, y el navegador REFRESCA» quedan como HISTORIA**: lo que
+explican de `useEnVivo`, del cruce y de la ficha sigue valiendo; lo de qué páginas genera
+el build, no.
+
 ## Stack: Astro + React + Tailwind 4 + shadcn (migrado el 2026-10-15)
 
 Hasta el 2026-10-15 la tienda era HTML/CSS/JS **vanilla** (sin React). Se reescribió a
@@ -492,6 +538,11 @@ está aislada. Si una medición del listado da ~1,2 s, no mejoró nada: se cort�
   dato personal en ningún lado: el único que existe es el que WhatsApp ya trae.
 
 ## SEO (lo que NO se puede regresar)
+
+> ⚠️ **Revertido en parte el 2026-12-10** (decisión del dueño): categorías, fichas y
+> colecciones ya no tienen página propia en el HTML. Ver «La tienda se arma en el
+> NAVEGADOR». Lo de abajo vale solo para `/`, `/tienda/` e `/impresion-3d/`.
+
 - Una página HTML por ruta **y por producto**, con su `<title>`, `description`, canonical,
   OG y, en las fichas, **JSON-LD `Product`**. El contenido está en el HTML (las islas lo
   SSR-renderizan en el build), no solo tras hidratar.
@@ -502,6 +553,10 @@ está aislada. Si una medición del listado da ~1,2 s, no mejoró nada: se cort�
   absolutas; sin ella se omiten.
 
 ## El build hornea, y el navegador REFRESCA (2026-11-08)
+
+> ⚠️ **Superado el 2026-12-10 para categorías, fichas y colecciones** (ya no se hornean,
+> ver arriba). Sigue valiendo para la portada y `/tienda/`.
+
 
 El build del **catálogo, las fichas, el inicio y los banners** trae todo de la API
 (`getStaticPaths` / frontmatter) y lo deja como HTML. Por eso **la API tiene que estar
@@ -621,6 +676,11 @@ eso existe `lib/api.spec.ts`, que prueba el único lugar donde se decide cuál d
 los dos errores es.
 
 ### El enlace de un producto que todavía no tiene página
+
+> ⚠️ **HISTORIA desde el 2026-12-10**: ya no hay fichas horneadas ni rescate en la 404.
+> El `_redirects` que se descartó acá en noviembre volvió, pero ahora **no hay ninguna
+> página real debajo que pueda tapar**, que era justo lo que rompió aquella vez.
+
 
 Lo resuelve **la 404** (`RescatarProducto.tsx`): si la ruta es `/producto/<algo>/`, en vez
 del cartel se resuelve ese producto contra la API.
