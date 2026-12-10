@@ -1,0 +1,35 @@
+---
+/**
+ * La página FIJA que atiende toda dirección de categoría (`/tienda/<cat>/` y
+ * `/tienda/<cat>/<sub>/`), desde el 2026-12-10.
+ *
+ * Hasta ese día cada categoría era una página generada en el build, y una categoría que
+ * el dueño creaba en el panel daba 404 hasta el próximo despliegue (medido: 6 de 11).
+ * Decisión del dueño: que se vea sin reconstruir, aunque se pierda el SEO de las
+ * categorías. `public/_redirects` reescribe (200) esas direcciones a esta página y la isla
+ * `CatalogoPorRuta` arma todo desde la API.
+ *
+ * `noindex` y fuera del sitemap: esta dirección no es para nadie.
+ */
+import Base from '../../layouts/Base.astro';
+import CatalogoPorRuta from '../../components/catalogo/CatalogoPorRuta';
+import CtaCotizar from '../../components/CtaCotizar.astro';
+import { cargarTienda } from '../../lib/tienda-build';
+
+const { info, raices } = await cargarTienda();
+---
+
+<Base
+  title={info.businessName}
+  description="Catálogo de impresión 3D hecho a pedido en nuestro taller."
+  categorias={raices}
+  noindex
+>
+  <CatalogoPorRuta client:load />
+
+  <CtaCotizar
+    titulo="¿No encuentras lo que buscas?"
+    texto="Fabricamos cualquier pieza a tu medida. Escríbenos y te cotizamos."
+    boton="Cotizar pieza personalizada"
+  />
+</Base>

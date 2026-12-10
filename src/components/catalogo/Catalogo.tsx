@@ -38,7 +38,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { InfoApi } from '@/lib/api';
-import { fetchCategorias, fetchProductosCompletos } from '@/lib/api';
+import { categoriasEnVivo, completosEnVivo } from '@/lib/tienda-vivo';
 import {
   aplicar,
   esFiltro,
@@ -143,7 +143,7 @@ function sinResultadosDe(solo: Solo, enCategoria: boolean): string {
 export default function Catalogo({ productos, indice, raices, info, cat, sub }: Props) {
   const horneado = useMemo(() => ({ productos, indice, raices }), [productos, indice, raices]);
   const { datos: vivo } = useEnVivo(horneado, async () => {
-    const [todos, categorias] = await Promise.all([fetchProductosCompletos(), fetchCategorias()]);
+    const [todos, categorias] = await Promise.all([completosEnVivo(), categoriasEnVivo()]);
     const raicesVivas = raicesConProductos(categorias, todos).map(({ slug, nombre }) => ({ slug, nombre }));
     const listado =
       cat === null ? listadoGeneral(todos) : listadosDe(categorias, todos).find((l) => l.cat === cat && l.sub === sub);
