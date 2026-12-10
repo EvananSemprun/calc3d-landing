@@ -1,0 +1,28 @@
+---
+/**
+ * La página FIJA que atiende toda ficha `/producto/<slug>/`, desde el 2026-12-10.
+ *
+ * Hasta ese día cada producto era una página del build y uno nuevo respondía 404 hasta el
+ * próximo despliegue (lo rescataba la 404). Decisión del dueño: que se vea sin
+ * reconstruir, aunque se pierdan el SEO de la ficha, su JSON-LD y la vista previa al
+ * compartirla por WhatsApp. `public/_redirects` reescribe (200) esas direcciones acá y la
+ * isla `FichaPorRuta` arma todo desde la API (el título de la pestaña lo pone
+ * `FichaEnVivo`).
+ *
+ * `noindex` y fuera del sitemap.
+ */
+import Base from '../../layouts/Base.astro';
+import FichaPorRuta from '../../components/ficha/FichaPorRuta';
+import { cargarTienda } from '../../lib/tienda-build';
+
+const { info, raices } = await cargarTienda();
+---
+
+<Base
+  title={info.businessName}
+  description="Impresión 3D hecha a pedido en nuestro taller."
+  categorias={raices}
+  noindex
+>
+  <FichaPorRuta client:load />
+</Base>

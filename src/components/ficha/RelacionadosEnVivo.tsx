@@ -1,5 +1,6 @@
 import TarjetaProducto from '@/components/catalogo/TarjetaProducto';
-import { fetchProductosCompletos, type TasaApi } from '@/lib/api';
+import type { TasaApi } from '@/lib/api';
+import { completosEnVivo } from '@/lib/tienda-vivo';
 import { relacionadosDe } from '@/lib/relacionados';
 import { useEnVivo } from '@/lib/vivo';
 import type { ProductoVitrina } from '@/lib/producto';
@@ -36,7 +37,7 @@ export default function RelacionadosEnVivo({
   tasa: TasaApi | null;
 }) {
   const { datos } = useEnVivo(inicial, async () =>
-    relacionadosDe(await fetchProductosCompletos(), actual),
+    relacionadosDe(await completosEnVivo(), actual),
   );
 
   if (datos.length === 0) return null;
