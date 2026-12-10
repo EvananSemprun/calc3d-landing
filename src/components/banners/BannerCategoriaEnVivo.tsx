@@ -1,5 +1,5 @@
 import Foto from '@/components/ui/Foto';
-import { fetchBanners } from '@/lib/api';
+import { bannersEnVivo } from '@/lib/tienda-vivo';
 import { bannerDeCategoria, enlaceBanner, type Banner } from '@/lib/banner';
 import { useEnVivo } from '@/lib/vivo';
 
@@ -25,7 +25,7 @@ export default function BannerCategoriaEnVivo({
   slug: string | null;
   rutasDeCategoria?: Record<string, string>;
 }) {
-  const { datos } = useEnVivo(inicial, async () => bannerDeCategoria(await fetchBanners(), slug));
+  const { datos } = useEnVivo(inicial, async () => bannerDeCategoria(await bannersEnVivo(), slug));
 
   if (!datos?.imageUrl) return null;
 

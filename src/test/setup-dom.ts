@@ -47,3 +47,8 @@ if (!('ResizeObserver' in globalThis)) {
     disconnect() {}
   } as unknown as typeof ResizeObserver;
 }
+
+// ⚠️ Los pedidos compartidos (`lib/una-vez.ts`) viven en el MÓDULO y duran 10 s: sin
+// olvidarlos entre tests, el segundo test recibiría la respuesta moqueada del primero.
+import { olvidarTodo } from '@/lib/una-vez';
+afterEach(olvidarTodo);
