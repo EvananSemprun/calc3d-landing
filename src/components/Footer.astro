@@ -1,13 +1,14 @@
 ---
 /**
  * Pie ÚNICO del sitio (porte de partials/footer.html).
- * `categorias` (opcional) llena `#footerCats` con enlaces a `/tienda/<categoria>/`: se pasan
- * en el build desde las páginas que ya tienen las categorías reales (el catálogo). El
- * año se fija al construir.
+ * `categorias` (opcional) son los enlaces de `#footerCats` del build; desde el 2026-12-10 la
+ * isla `CategoriasDelPie` los reemplaza con lo que dice la API, así una categoría nueva
+ * aparece sin reconstruir. El año se fija al construir.
  */
 import isotipo from '../assets/brand/isotipo-amarillo.png';
 import logotipo from '../assets/brand/logotipo-blanco.png';
 import IconoRed from './IconoRed.astro';
+import CategoriasDelPie from './CategoriasDelPie';
 
 interface Props {
   /** Categorías con productos, para los enlaces del pie. */
@@ -39,7 +40,7 @@ const anio = new Date().getFullYear();
         <h4>Catálogo</h4>
         <a href="/tienda/">Ver catálogo</a>
         <div id="footerCats">
-          {categorias.map((c) => <a href={`/tienda/${c.slug}/`}>{c.nombre}</a>)}
+          <CategoriasDelPie inicial={categorias} client:idle />
         </div>
       </div>
       <div>
