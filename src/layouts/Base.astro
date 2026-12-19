@@ -7,7 +7,9 @@
  *  - description  (obligatorio) meta description y og:description.
  *  - canonical    ruta ("/tienda/") o URL absoluta. Por defecto, la ruta actual.
  *                 Se vuelve absoluta con `site` (PUBLIC_SITE_URL); sin `site` se omite.
- *  - image        imagen de og:image (ruta o URL absoluta).
+ *  - image        imagen de og:image (ruta o URL absoluta). Por defecto, la de marca
+ *                 (`IMAGEN_DE_MARCA`, 1200×630): así la lleva TODA página, también las
+ *                 fijas de /cascaras/ y la 404, y una página nueva no se la olvida.
  *  - jsonLd       objeto (o arreglo) de datos estructurados schema.org.
  *  - noindex      true para páginas que no deben indexarse.
  *  - categorias   categorías con productos para los enlaces del pie (solo las páginas
@@ -57,6 +59,7 @@ import WhatsappCotizar from '../components/WhatsappCotizar.astro';
 import BotonWhatsapp from '../components/BotonWhatsapp.astro';
 import { cargarTienda } from '../lib/tienda-build';
 import { textoDeBanner } from '../lib/banner';
+import { IMAGEN_DE_MARCA } from '../lib/negocio';
 import Carrito from '../components/carrito/Carrito';
 import PiezaAMedida from '../components/carrito/PiezaAMedida';
 import Avisos from '../components/ui/Avisos';
@@ -77,7 +80,7 @@ const {
   title,
   description,
   canonical,
-  image,
+  image = IMAGEN_DE_MARCA,
   jsonLd,
   noindex = false,
   categorias,
@@ -90,7 +93,7 @@ const absoluta = (ruta: string): string | undefined => {
 };
 
 const urlCanonica = absoluta(canonical ?? Astro.url.pathname);
-const urlImagen = image ? absoluta(image) : undefined;
+const urlImagen = absoluta(image);
 
 // JSON.stringify no escapa "<": un "</script>" dentro de un texto (p.ej. una descripción
 // escrita por el dueño) cerraría la etiqueta e inyectaría HTML. La secuencia u003c (con barra invertida) es JSON válido.

@@ -9,6 +9,7 @@ import isotipo from '../assets/brand/isotipo-amarillo.png';
 import logotipo from '../assets/brand/logotipo-blanco.png';
 import IconoRed from './IconoRed.astro';
 import CategoriasDelPie from './CategoriasDelPie';
+import { NEGOCIO } from '../lib/negocio';
 
 interface Props {
   /** Categorías con productos, para los enlaces del pie. */
@@ -17,6 +18,7 @@ interface Props {
 const { categorias = [] } = Astro.props;
 
 const anio = new Date().getFullYear();
+const [usuarioDelCorreo, dominioDelCorreo] = NEGOCIO.correo.split('@');
 ---
 
 <footer class="footer">
@@ -30,6 +32,11 @@ const anio = new Date().getFullYear();
         <p class="mt-[18px] max-w-[34ch] text-(color:--text-dim)">
           Taller de impresión 3D. Materializamos tus ideas, pieza por pieza.
         </p>
+        {/* Dónde está, cómo entrega y cuándo atiende: los tres salen de `lib/negocio.ts`
+            (lo exige `negocio-en-paginas.spec.ts`), igual que la FAQ de la portada. */}
+        <p class="mt-3 max-w-[34ch] text-sm text-(color:--text-dim)">{NEGOCIO.textoUbicacion}</p>
+        <p class="mt-1 max-w-[34ch] text-sm text-(color:--text-dim)">{NEGOCIO.textoEntregas}</p>
+        <p class="mt-1 max-w-[34ch] text-sm text-(color:--text-dim)">{NEGOCIO.textoHorario}</p>
       </div>
       <div>
         <h4>Qué hacemos</h4>
@@ -58,6 +65,8 @@ const anio = new Date().getFullYear();
           target="_blank"
           rel="noopener noreferrer"
           class="flex items-center gap-2"><IconoRed red="canal" />Canal de WhatsApp</a>
+        <a href={`mailto:${NEGOCIO.correo}`} class="flex items-center gap-2"
+          ><IconoRed red="correo" /><span>{usuarioDelCorreo}<wbr />@{dominioDelCorreo}</span></a>
       </div>
     </div>
     <div class="footer-bottom">

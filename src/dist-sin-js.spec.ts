@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { IMAGEN_DE_MARCA, NEGOCIO, PREGUNTAS } from './lib/negocio';
 
 /**
  * NINGUNA FOTO LLEGA ESCONDIDA EN EL HTML HORNEADO (2026-11-09).
@@ -197,5 +198,65 @@ describe('las páginas fijas reemplazan a las del build (2026-12-10)', () => {
 
   it('el `_redirects` viaja al `dist/`', () => {
     expect(existsSync(join(DIST, '_redirects'))).toBe(true);
+  });
+});
+
+describe('los datos del negocio llegan al HTML publicado (2026-12-18)', () => {
+  // `negocio-en-paginas.spec.ts` ve que el FUENTE lee los datos; esto ve que LLEGAN. Es lo
+  // que leen WhatsApp, Instagram y Google, que no corren el JS.
+  const portada = () => {
+    const pg = paginas().find((p) => p.ruta === 'index.html');
+    if (!pg) throw new Error('No hay `dist/index.html`.');
+    return pg.html;
+  };
+
+  const datosEstructurados = (html: string): Record<string, unknown>[] =>
+    [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => {
+      const dato: unknown = JSON.parse(m[1]);
+      return (Array.isArray(dato) ? dato : [dato]) as Record<string, unknown>[];
+    });
+
+  it('TODA página lleva la imagen de marca, con URL absoluta', () => {
+    // ⚠️ Relativa no sirve: WhatsApp no la resuelve y la vista previa sale sin foto. Y si
+    // falta en todas, es que el build se hizo sin PUBLIC_SITE_URL.
+    const sinImagen = paginas()
+      .filter((pg) => {
+        const m = /<meta property="og:image" content="([^"]+)"/.exec(pg.html);
+        return !m || !/^https:\/\//.test(m[1]) || !m[1].endsWith(IMAGEN_DE_MARCA);
+      })
+      .map((pg) => pg.ruta);
+    expect(sinImagen, `Sin og:image absoluta. ${COMO_CONSTRUIR}`).toEqual([]);
+  });
+
+  it('el archivo de la imagen viaja al `dist/`', () => {
+    expect(existsSync(join(DIST, IMAGEN_DE_MARCA.replace(/^\//, '')))).toBe(true);
+  });
+
+  it('TODA página dice en el pie dónde está el negocio, cómo entrega y su correo', () => {
+    const culpables = paginas()
+      .filter(
+        (pg) =>
+          !pg.html.includes(NEGOCIO.textoUbicacion) ||
+          !pg.html.includes(NEGOCIO.textoEntregas) ||
+          !pg.html.includes(`href="mailto:${NEGOCIO.correo}"`),
+      )
+      .map((pg) => pg.ruta);
+    expect(culpables).toEqual([]);
+  });
+
+  it('la portada publica el negocio como tienda en línea', () => {
+    const negocio = datosEstructurados(portada()).find((d) => d['@type'] === 'OnlineStore');
+    expect(negocio, 'La portada no trae el JSON-LD del negocio').toBeDefined();
+    expect(negocio?.url).toMatch(/^https:\/\//);
+    expect(negocio?.image).toMatch(/^https:\/\//);
+  });
+
+  it('la FAQ marcada es la FAQ que se ve: mismas preguntas, misma cantidad', () => {
+    const faq = datosEstructurados(portada()).find((d) => d['@type'] === 'FAQPage');
+    expect(faq, 'La portada no trae el JSON-LD de la FAQ').toBeDefined();
+    const marcadas = (faq?.mainEntity as { name: string }[]).map((q) => q.name);
+    const visibles = cuantas(portada(), /<details\b/g);
+    expect(marcadas).toEqual(PREGUNTAS.map((p) => p.pregunta));
+    expect(visibles).toBe(marcadas.length);
   });
 });

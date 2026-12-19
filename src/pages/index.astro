@@ -12,7 +12,8 @@
  * El build necesita la API arriba (categorías, productos, info); los BANNERS son la
  * excepción: si fallan, el hero usa su arte propio (ver `cargarTienda`).
  *
- * NO hay contadores inventados, reseñas ni portafolio: solo lo que es verdad.
+ * NO hay contadores inventados, reseñas ni portafolio: solo lo que es verdad. Los datos del
+ * negocio (ciudad, entregas, pagos, horario) y la FAQ viven en `lib/negocio.ts`.
  */
 import Base from '../layouts/Base.astro';
 import HeroEnVivo from '../components/inicio/HeroEnVivo';
@@ -31,6 +32,7 @@ import CtaCotizar from '../components/CtaCotizar.astro';
 import { cargarTienda } from '../lib/tienda-build';
 import { rutaDeCategoria, rutasDeListados } from '../lib/paginacion';
 import { destacadosDe, franjaDePortada, TOPE_DESTACADOS } from '../lib/portada';
+import { FRASE_DE_PAGOS, PREGUNTAS, jsonLdDeFaq, jsonLdDeNegocio } from '../lib/negocio';
 
 const { completos, info, listados, raices, banners, coleccion } = await cargarTienda();
 const slidesDelHero = bannersDeHero(banners);
@@ -47,7 +49,7 @@ const destacados = destacadosDe(completos, TOPE_DESTACADOS);
 const beneficios = [
   { titulo: 'Hecho a pedido', texto: 'Producimos cuando encargas. Sin stock viejo.' },
   { titulo: 'Atención por WhatsApp', texto: 'Hablas directo con el taller.' },
-  { titulo: 'Pagas al coordinar', texto: 'En dólares o en bolívares, a la tasa del día.' },
+  { titulo: 'Pagas al coordinar', texto: `Por ${FRASE_DE_PAGOS}.` },
 ];
 
 const pasos = [
@@ -58,33 +60,16 @@ const pasos = [
   { titulo: 'Entregamos', texto: 'Entrega y pago por WhatsApp.' },
 ];
 
-const preguntas = [
-  {
-    pregunta: '¿Cuánto tarda un pedido?',
-    respuesta:
-      'Cada producto dice sus días en su ficha. Para algo a medida, te lo confirmamos al cotizar.',
-  },
-  {
-    pregunta: '¿Puedo mandar mi propio archivo?',
-    respuesta:
-      'Sí: STL, 3MF o STEP. Si no lo tienes, lo diseñamos nosotros y se cotiza aparte.',
-  },
-  {
-    pregunta: '¿Cómo se paga?',
-    respuesta: 'Por WhatsApp, en dólares o en bolívares a la tasa del día.',
-  },
-  {
-    pregunta: '¿Hay cantidad mínima?',
-    respuesta:
-      'Algunos productos sí, y lo dice su ficha. A medida no hay mínimo fijo.',
-  },
-];
+// Datos estructurados: el negocio y la FAQ. Las preguntas son las MISMAS que se pintan
+// abajo (`PREGUNTAS`): Google exige que lo marcado sea lo que se ve.
+const datosEstructurados = [jsonLdDeNegocio(Astro.site?.href), jsonLdDeFaq(PREGUNTAS)];
 ---
 
 <Base
-  title="Banano Lab — Impresión 3D a pedido en Venezuela"
-  description="Taller de impresión 3D en Venezuela. Imprimimos piezas por encargo, desde una unidad. Cotiza por WhatsApp."
+  title="Banano Lab — Impresión 3D a pedido en Maracaibo y toda Venezuela"
+  description="Taller de impresión 3D en Maracaibo, con envíos a toda Venezuela. Imprimimos piezas por encargo, desde una unidad. Cotiza por WhatsApp."
   canonical="/"
+  jsonLd={datosEstructurados}
   categorias={raices}
 >
   <HeroEnVivo slidesIniciales={slidesDelHero} rutasDeCategoria={rutasDeCategoria} arte={{ src: bananoHola.src, width: bananoHola.width, height: bananoHola.height }} client:load />
@@ -114,7 +99,7 @@ const preguntas = [
   <section class="section">
     <div class="container">
       <h2 class="h2 mb-6">Preguntas frecuentes</h2>
-      <Faq preguntas={preguntas} />
+      <Faq preguntas={PREGUNTAS} />
     </div>
   </section>
 

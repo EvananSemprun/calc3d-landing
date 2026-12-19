@@ -57,6 +57,61 @@ de la 404 y de «El build hornea, y el navegador REFRESCA» quedan como HISTORIA
 explican de `useEnVivo`, del cruce y de la ficha sigue valiendo; lo de qué páginas genera
 el build, no.
 
+## Los datos del negocio viven en `lib/negocio.ts` (2026-12-18)
+
+Fase 1 del plan `docs/superpowers/plans/2026-12-18-mejoras-tienda.md`. El sitio no decía
+dónde está el negocio, cómo entrega ni con qué se paga. Ahora lo dicen el **pie** (en todas
+las páginas), la **FAQ** y los **beneficios** de la portada, y los **datos estructurados**.
+
+- **Una sola copia.** Ciudad (Maracaibo), entrega local (Yummy), envío nacional (MRW),
+  pagos (pago móvil y Binance), correo, redes y horario están en `NEGOCIO`; las preguntas en
+  `PREGUNTAS`; la frase de pagos en `FRASE_DE_PAGOS`. Con dos copias, el día que cambie la
+  empresa de envíos el pie diría una cosa y la FAQ otra con todo en verde.
+- ⚠️ **Lo que NO se publica, y es decisión del dueño (2026-12-18), no un olvido:**
+  - **dirección**: es tienda virtual; hay retiro, pero se coordina por WhatsApp;
+  - **qué pasa si la pieza llega mal**: no definió la política. No agregar esa pregunta
+    hasta que la dé;
+  - **«24/7»**: el dato original era «atención 24/7» y eligió «escríbenos a cualquier
+    hora; te respondemos lo antes posible», para no prometer respuesta de madrugada.
+    `negocio.spec.ts` falla si vuelve el «24/7»;
+  - **efectivo, Zelle u otro pago**: no los dio. El texto viejo «en dólares o en
+    bolívares, a la tasa del día» se quitó.
+- **JSON-LD de la portada** (`jsonLdDeNegocio` + `jsonLdDeFaq`, por la prop `jsonLd`):
+  - es **`OnlineStore`, no `LocalBusiness`** (el plan decía `LocalBusiness`): ese tipo es
+    para un local con dirección abierta al público. Lleva ciudad y estado, **sin calle ni
+    horario de apertura**;
+  - ⚠️ **`FAQPage` NO da resultado enriquecido**: desde 2023 Google solo lo muestra para
+    sitios de gobierno y salud. Está porque sale del MISMO arreglo que la FAQ visible y no
+    cuesta mantenerlo. No esperar verlo en Google ni «arreglarlo» si no aparece;
+  - sin `PUBLIC_SITE_URL` se omiten `url` e `image` (una URL relativa ahí no sirve).
+- **Imagen para compartir**: `public/og-banano-lab.png` (1200×630, 282.227 bytes; el test exige menos de 300 KiB). ⚠️ **Es el
+  valor POR DEFECTO de la prop `image` de `Base.astro`**, no algo que cada página pasa (el
+  plan decía «en las tres horneadas»): así la llevan también las páginas fijas de
+  `/cascaras/` y la 404, y una página nueva no puede olvidársela. Consecuencia buscada: un
+  enlace de ficha pegado en WhatsApp ya muestra la imagen de marca (el título propio del
+  producto sigue siendo la fase 4). `twitter:card` pasa a ser siempre
+  `summary_large_image`.
+  - Se armó SIN dependencias: un HTML con el logotipo, `banano-hola.png` y Poppins,
+    capturado con Chrome sin ventana (`chrome --headless=new --window-size=1200,630
+    --screenshot`). El HTML no se versionó; para rehacerla, es esa receta.
+- **El correo del pie se parte solo antes de la arroba** (`<wbr />`). Con `break-all`, en
+  la columna de 219 px quedaba «…@gmail.co» arriba y una «m» sola abajo (visto en el
+  navegador a 1280).
+- **Textos alternativos: se auditaron y no cambió ninguno.** Las imágenes sin `alt` son
+  decorativas de verdad (isotipo junto al logotipo, arte del hero, foto de la tarjeta de
+  categoría con el nombre al lado); las que informan ya lo tenían.
+- ⚠️ **Al verificar en `localhost`, el enlace «WhatsApp» del pie NO aparece**: la API de
+  producción rechaza ese origen por CORS, no llega el teléfono y `WhatsappCotizar` esconde
+  el enlace. No es un bug de esta fase (lo aborda la fase 6 del plan).
+- **Tests** (tres capas): `lib/negocio.spec.ts` (15, función pura),
+  `src/negocio-en-paginas.spec.ts` (12, lee el FUENTE de pie, portada y layout: un `.astro`
+  no se renderiza en vitest) y 5 casos nuevos en `dist-sin-js.spec.ts` (`pnpm test:dist`).
+  Mutaciones medidas en rojo el 2026-12-18: FAQ de pago con texto propio (1 de función
+  pura), tipo `LocalBusiness` (1), URL relativa sin sitio (2), FAQ visible recortada (1 de
+  fuente, **0** de función pura), layout sin imagen por defecto (1), entregas escritas a
+  mano en el pie (2), portada sin `jsonLd` (1); y en `dist`, un build sin
+  `PUBLIC_SITE_URL` (2).
+
 ## Stack: Astro + React + Tailwind 4 + shadcn (migrado el 2026-10-15)
 
 Hasta el 2026-10-15 la tienda era HTML/CSS/JS **vanilla** (sin React). Se reescribió a
