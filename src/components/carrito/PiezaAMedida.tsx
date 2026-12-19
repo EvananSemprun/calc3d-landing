@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { fetchInfo, type InfoApi } from '@/lib/api';
+import { GRUPOS_DE_CONSULTA, type DetallesDeConsulta, type GrupoDeConsulta } from '@/lib/consulta';
 import { mensajeConsulta } from '@/lib/pedido';
 import { urlWhatsapp } from '@/lib/telefono';
 
@@ -21,6 +22,9 @@ export default function PiezaAMedida() {
   const [abierto, setAbierto] = useState(false);
   const [info, setInfo] = useState<InfoApi | null>(null);
   const [descripcionCruda, setDescripcion] = useState('');
+  // Los chips opcionales (cantidad, para qué, para cuándo). Viven acá arriba y NO se
+  // reinician al cerrar, igual que el texto: ver `cerrar`.
+  const [detalles, setDetalles] = useState<DetallesDeConsulta>({});
   // "Todavía viaja" no es lo mismo que "llegó y no trae WhatsApp". Ver Carrito.tsx.
   const [infoListo, setInfoListo] = useState(false);
 
@@ -55,11 +59,18 @@ export default function PiezaAMedida() {
   // consulta fuera de la bandeja, esto es lo único que la conserva.
   const cerrar = () => setAbierto(false);
 
+  /** Una opción por grupo; tocar la que ya está marcada la quita. */
+  const alternar = (grupo: GrupoDeConsulta, opcion: string) =>
+    setDetalles((previos) => {
+      const { [grupo]: actual, ...resto } = previos;
+      return actual === opcion ? resto : { ...resto, [grupo]: opcion };
+    });
+
   const descripcion = descripcionCruda.trim();
   const faltaTexto = descripcion.length < MINIMO_DESCRIPCION;
   const urlWa =
     info?.whatsappPhone && !faltaTexto
-      ? urlWhatsapp(info.whatsappPhone, mensajeConsulta(info, descripcion))
+      ? urlWhatsapp(info.whatsappPhone, mensajeConsulta(info, descripcion, detalles))
       : null;
 
   if (!abierto) return null;
@@ -91,6 +102,29 @@ export default function PiezaAMedida() {
               required
             />
           </label>
+
+          {/* ⚠️ OPCIONALES: solo completan el mensaje. El botón de abajo depende
+              únicamente del texto — ver `lib/consulta.ts`. */}
+          {GRUPOS_DE_CONSULTA.map((grupo) => (
+            <div key={grupo.id} className="consulta-grupo" role="group" aria-labelledby={`consulta-${grupo.id}`}>
+              <span id={`consulta-${grupo.id}`} className="consulta-rotulo">
+                {grupo.rotulo} <span className="consulta-opcional">(opcional)</span>
+              </span>
+              <div className="consulta-chips">
+                {grupo.opciones.map((opcion) => (
+                  <button
+                    key={opcion}
+                    type="button"
+                    className="chip"
+                    aria-pressed={detalles[grupo.id] === opcion}
+                    onClick={() => alternar(grupo.id, opcion)}
+                  >
+                    {opcion}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
 
           {urlWa ? (
             <a className="btn-wa" href={urlWa} target="_blank" rel="noopener noreferrer">

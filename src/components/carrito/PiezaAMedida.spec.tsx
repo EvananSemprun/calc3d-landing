@@ -72,3 +72,92 @@ describe('cotizar una pieza a medida', () => {
     expect(screen.queryByRole('link', { name: 'Escribir por WhatsApp' })).toBeNull();
   });
 });
+
+describe('los chips opcionales solo completan el mensaje (2026-12-18)', () => {
+  const escribir = async (texto: string) => {
+    const campo = await screen.findByLabelText(/qué necesitas/i);
+    fireEvent.change(campo, { target: { value: texto } });
+  };
+  const hrefDelBoton = async () => {
+    const boton = await screen.findByRole('link', { name: 'Escribir por WhatsApp' });
+    return decodeURIComponent(boton.getAttribute('href') ?? '');
+  };
+  const chip = (nombre: string) => screen.getByRole('button', { name: nombre });
+
+  it('dibuja los tres grupos, con nombre accesible', async () => {
+    abrir();
+    await screen.findByRole('dialog');
+    for (const grupo of ['Cantidad', 'Es para', 'Para cuándo']) {
+      expect(screen.getByRole('group', { name: new RegExp(grupo) })).toBeTruthy();
+    }
+  });
+
+  it('NINGUNO es obligatorio: sin tocar un chip el botón manda el mensaje de siempre', async () => {
+    abrir();
+    await escribir('Una maceta de 20 cm en verde');
+    const href = await hrefDelBoton();
+    expect(href).toContain('Una maceta de 20 cm en verde');
+    expect(href).not.toMatch(/Cantidad:|Es para:|Para cuándo:/);
+  });
+
+  it('el chip marcado llega al mensaje y queda marcado', async () => {
+    abrir();
+    await escribir('Una maceta de 20 cm en verde');
+    fireEvent.click(chip('2 a 10'));
+    fireEvent.click(chip('Mi negocio'));
+
+    expect(chip('2 a 10').getAttribute('aria-pressed')).toBe('true');
+    const href = await hrefDelBoton();
+    expect(href).toContain('Cantidad: 2 a 10');
+    expect(href).toContain('Es para: mi negocio');
+    expect(href).not.toContain('Para cuándo:');
+  });
+
+  it('en un grupo vale UNA opción: elegir otra reemplaza a la anterior', async () => {
+    abrir();
+    await escribir('Una maceta de 20 cm en verde');
+    fireEvent.click(chip('2 a 10'));
+    fireEvent.click(chip('11 a 50'));
+
+    expect(chip('2 a 10').getAttribute('aria-pressed')).toBe('false');
+    const href = await hrefDelBoton();
+    expect(href).toContain('Cantidad: 11 a 50');
+    expect(href).not.toContain('Cantidad: 2 a 10');
+  });
+
+  it('volver a tocar el chip marcado lo quita', async () => {
+    abrir();
+    await escribir('Una maceta de 20 cm en verde');
+    fireEvent.click(chip('Sin apuro'));
+    fireEvent.click(chip('Sin apuro'));
+
+    expect(chip('Sin apuro').getAttribute('aria-pressed')).toBe('false');
+    expect(await hrefDelBoton()).not.toContain('Para cuándo:');
+  });
+
+  it('un chip NO reemplaza al texto: sin descripción el botón sigue apagado', async () => {
+    abrir();
+    await screen.findByRole('dialog');
+    fireEvent.click(chip('Más de 50'));
+    fireEvent.click(chip('Lo antes posible'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Escribir por WhatsApp' }).hasAttribute('disabled')).toBe(true);
+    });
+    expect(screen.queryByRole('link', { name: 'Escribir por WhatsApp' })).toBeNull();
+  });
+
+  it('cerrar y volver a abrir conserva los chips, igual que el texto', async () => {
+    // Sin copia en el servidor, lo que el cliente ya eligió no se pierde por cerrar.
+    abrir();
+    await escribir('Una maceta de 20 cm en verde');
+    fireEvent.click(chip('Regalar'));
+    fireEvent.click(screen.getByRole('button', { name: 'cerrar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(document.querySelector('[data-bl="cotizar"]') as HTMLElement);
+    await screen.findByRole('dialog');
+    expect(chip('Regalar').getAttribute('aria-pressed')).toBe('true');
+    expect(await hrefDelBoton()).toContain('Es para: regalar');
+  });
+});

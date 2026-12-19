@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatoMonto, itemsParaPedido, mensajePedido, precioRenglon, problemasDelPedido, totalPedido, validarContacto } from './pedido';
+import { formatoMonto, itemsParaPedido, mensajeConsulta, mensajePedido, precioRenglon, problemasDelPedido, totalPedido, validarContacto } from './pedido';
 import type { ItemCarrito } from './carrito';
 import type { InfoApi } from './api';
 
@@ -168,5 +168,39 @@ describe('los nombres bajo su renglón (2026-11-12)', () => {
   it('una nota de un producto que NO pide nombres no se cuestiona', () => {
     const taza: ItemCarrito = { id: 'taza', qty: 3, opts: { Color: 'Rojo' }, unit: 5, customNote: 'Feliz cumple' };
     expect(problemasDelPedido([taza])).toEqual([]);
+  });
+});
+
+describe('mensajeConsulta con los detalles opcionales (2026-12-18)', () => {
+  const info = { businessName: 'Banano Lab' };
+
+  it('sin ningún detalle, el mensaje es EXACTAMENTE el de siempre', () => {
+    // Los chips solo completan: quien no toca ninguno manda lo mismo que antes, sin
+    // líneas vacías ni rótulos colgando.
+    expect(mensajeConsulta(info, 'una maceta de 20 cm', {})).toBe('Hola Banano Lab, una maceta de 20 cm');
+  });
+
+  it('cada detalle elegido suma UNA línea, en el orden de los grupos y no en el de los clics', () => {
+    const mensaje = mensajeConsulta(info, 'una maceta de 20 cm', {
+      plazo: 'Sin apuro',
+      cantidad: '2 a 10',
+      destino: 'Mi negocio',
+    });
+    expect(mensaje).toBe(
+      'Hola Banano Lab, una maceta de 20 cm\n\nCantidad: 2 a 10\nEs para: mi negocio\nPara cuándo: sin apuro',
+    );
+  });
+
+  it('un grupo sin elegir no deja su rótulo', () => {
+    const mensaje = mensajeConsulta(info, 'una maceta de 20 cm', { cantidad: 'Más de 50' });
+    expect(mensaje).toBe('Hola Banano Lab, una maceta de 20 cm\n\nCantidad: más de 50');
+    expect(mensaje).not.toMatch(/Es para|Para cuándo/);
+  });
+
+  it('un valor que no es una opción del grupo no viaja', () => {
+    // El estado del modal es un objeto suelto: lo que no esté en la lista no se manda.
+    expect(mensajeConsulta(info, 'una maceta de 20 cm', { cantidad: 'mil millones' })).toBe(
+      'Hola Banano Lab, una maceta de 20 cm',
+    );
   });
 });

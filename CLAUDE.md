@@ -112,6 +112,46 @@ las páginas), la **FAQ** y los **beneficios** de la portada, y los **datos estr
   mano en el pie (2), portada sin `jsonLd` (1); y en `dist`, un build sin
   `PUBLIC_SITE_URL` (2).
 
+## El modal de pieza a medida suma chips OPCIONALES (2026-12-18)
+
+Fase 2 del plan del 18/12 (D4 = B). `PiezaAMedida` sigue teniendo **un** campo obligatorio
+y debajo ofrece tres grupos de chips: **Cantidad** (1 · 2 a 10 · 11 a 50 · Más de 50),
+**Es para** (Mí · Regalar · Mi negocio) y **Para cuándo** (Sin apuro · En 1 o 2 semanas ·
+Lo antes posible). Los grupos y la regla viven en `lib/consulta.ts`.
+
+- ⚠️ **NINGÚN chip es obligatorio y ninguno reemplaza al texto**: fue la condición del
+  dueño. El botón depende solo de la descripción (`faltaTexto`); un chip marcado sin texto
+  no lo enciende. Esto actualiza la regla 5 de «El pedido va DIRECTO a WhatsApp»: sigue
+  habiendo un solo campo *exigido*.
+- **Sin chips, el mensaje es byte por byte el de antes.** Con chips suma una línea
+  «Rótulo: opción» por grupo, **en el orden de los grupos** y no en el de los clics.
+- `mensajeConsulta(info, descripcion, detalles)`: ⚠️ **`detalles` es obligatorio** (quien
+  no tiene pasa `{}`), por la misma razón que `recargos` en `precio.ts`: con un valor por
+  defecto, un llamador que se olvide manda el mensaje sin lo marcado y nada falla.
+- **Una opción por grupo; tocar la marcada la quita. Cerrar el modal NO borra los chips**,
+  igual que no borra el texto (sin copia en el servidor, es lo único que los conserva).
+- «Para cuándo» es lo que PIDE el cliente, no un plazo prometido: por eso no hay «esta
+  semana».
+- Son `<button class="chip" aria-pressed>`; el marcado se pinta con la regla
+  `.chip[aria-pressed="true"]`, sumada a la de `aria-current`. ⚠️ **No usan `.chip-row`**:
+  en ≤560px esa fila es un carrusel con sangrado negativo hasta el borde de la página y
+  dentro del modal se saldría. Usan `.consulta-chips`, que parte en renglones.
+- **Medido en el navegador (build de producción):** a 375×812 el modal mide 764 px, con
+  12 px de scroll interno (774 de contenido en 762), chips de 44 px y ninguno fuera del
+  modal; a 1280×800 mide 661 px sin scroll y chips de 40. ⚠️ **Límite conocido:** en un
+  teléfono más bajo que ~810 px el botón de WhatsApp queda bajo el pliegue del modal y hay
+  que deslizar (el modal ya tenía `overflow-y: auto`). Si molesta, la salida es acortar
+  rótulos para que cada grupo entre en un renglón.
+- **Del plan NO se hizo, por decisión del dueño:** el bloque «En números» de
+  `/impresion-3d/` (no dio los datos y eligió no publicarlo) ni los «ejemplos reales por
+  uso» (dependen de los trabajos reales de la fase 3).
+- **Tests:** 4 de función pura en `lib/pedido.spec.ts` y 7 de pantalla en
+  `PiezaAMedida.spec.tsx`. Mutaciones medidas en rojo el 2026-12-18: un chip obligatorio
+  (4 de pantalla), los chips sin llegar al enlace (3), cerrar reinicia los chips (1), un
+  chip enciende el botón sin texto (1), no poder desmarcar (1), sin `aria-pressed` (4),
+  líneas en el orden de los clics (1 de función pura), rótulo de un grupo sin elegir (6),
+  un valor ajeno al grupo viaja (1).
+
 ## Stack: Astro + React + Tailwind 4 + shadcn (migrado el 2026-10-15)
 
 Hasta el 2026-10-15 la tienda era HTML/CSS/JS **vanilla** (sin React). Se reescribió a

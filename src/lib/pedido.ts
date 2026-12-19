@@ -5,6 +5,7 @@
 // total lo calcula la API leyendo la ficha; lo que muestra la tienda es informativo.
 // Los precios de display salen del propio renglón (nombre/tramos denormalizados al
 // agregar), así el cajón no necesita re-traer el catálogo.
+import { lineasDeDetalle, type DetallesDeConsulta } from './consulta';
 import type { ItemCarrito } from './carrito';
 import type { InfoApi } from './api';
 import { MAX_CANTIDAD, avisoDeTope, cantidadValida } from './cantidad';
@@ -178,6 +179,12 @@ export function mensajePedido({
 export function mensajeConsulta(
   info: Pick<InfoApi, 'businessName'>,
   descripcion: string,
+  detalles: DetallesDeConsulta,
 ): string {
-  return `Hola ${info.businessName}, ${descripcion}`;
+  // `detalles` es OBLIGATORIO a propósito (quien no tiene ninguno pasa `{}`): con un
+  // valor por defecto, un llamador que se olvide manda el mensaje sin lo que el cliente
+  // marcó y nada falla. Sin detalles el mensaje es exactamente el de antes.
+  const saludo = `Hola ${info.businessName}, ${descripcion}`;
+  const lineas = lineasDeDetalle(detalles);
+  return lineas.length ? `${saludo}\n\n${lineas.join('\n')}` : saludo;
 }
