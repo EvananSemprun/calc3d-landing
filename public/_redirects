@@ -7,6 +7,10 @@
 # ⚠️ Cloudflare Pages aplica estas reglas ANTES que los archivos. Ninguna puede atrapar una
 # página real (/, /tienda/, /impresion-3d/, /_astro/...). Lo vigila src/redirects.spec.ts.
 # ⚠️ `astro preview` no lee este archivo: se prueba en una vista previa de Pages.
+#
+# ⚠️ Desde el 2026-12-19 estas mismas direcciones las atiende ANTES una Pages Function
+# (functions/ + public/_routes.json), que sirve la misma página fija con el <head> ya
+# reescrito. Estas reglas se quedan: son lo que responde si las Functions no se despliegan.
 
 /tienda/:cat/:sub/   /cascaras/categoria/   200
 /tienda/:cat/:sub    /cascaras/categoria/   200

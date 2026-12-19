@@ -191,6 +191,56 @@ los pide a `GET /public/store/trabajos`. Ver el `CLAUDE.md` de la API.
   logró conectarse a la API local. Lo cubren los tests de jsdom; el aspecto real se mira
   al cargar el primer trabajo.
 
+## Vista previa al compartir: una Pages Function reescribe el `<head>` (2026-12-19)
+
+Fichas, categorías y colecciones salen de una página fija cada una, así que su HTML decía
+«Banano Lab» y nada más: WhatsApp y Google no ejecutan JS (el costo aceptado el 10/12).
+Decisión D2 = A: una Function toma esa página fija **ya construida**, le pide el dato a la
+API y le reescribe título, descripción, canónica, `og:*` y —en fichas— el JSON-LD `Product`.
+
+- `functions/{producto,tienda,coleccion}/[[ruta]].ts`: tres archivos de una línea.
+  `src/lib/borde.ts`: lo que solo existe en Cloudflare (`HTMLRewriter`, `ASSETS`, caché).
+  **`src/lib/vista-previa.ts`: toda la lógica, pura y con tests.**
+- ⚠️ **Ante cualquier duda, la página fija TAL CUAL**: API caída o lenta (2,5 s), dato con
+  otra forma, categoría que no existe, reescritura rota, falta `PUBLIC_API_URL`. Nunca un
+  error; el visitante ve lo que veía antes de que esto existiera.
+- ⚠️ **`public/_routes.json` acota qué direcciones invocan una Function.** Sin él, con una
+  carpeta `functions/` Pages las invoca en TODA petición. `/tienda/*` empareja también
+  `/tienda/`, por eso va en `exclude`. `src/routes.spec.ts` es la gemela de
+  `redirects.spec.ts`. Segunda llave: `atender` deja pasar sin tocar lo que no es suyo.
+- ⚠️ **Pages NO aplica `_headers` ni `_redirects` a lo que responde una Function**: las
+  cabeceras de seguridad van a mano (`CABECERAS_DE_SEGURIDAD`) y un test exige que sean
+  exactamente las del bloque `/*` de `public/_headers`. Si cambias una, cambia la otra.
+- **Se quita el `noindex`** cuando hay dato: con título y canónica propios es una página de
+  verdad. Sin dato se queda. ⚠️ **Siguen fuera del sitemap** (se arma en el build, que no
+  conoce los productos): Google las encuentra por los enlaces del catálogo.
+- La descripción y la imagen **solo se pisan si hay con qué** (resumen o descripción del
+  producto, subtítulo de la colección, primera foto). Una categoría conserva las de marca:
+  no se inventa un texto.
+- **Caché de 5 minutos en el borde** para el JSON de la API: el límite público es 120 por
+  minuto POR IP y acá todas salen de Cloudflare. Un precio cambiado tarda hasta 5 minutos
+  en la vista previa; la página en sí lo muestra al instante.
+- Solo imports **relativos** en esa cadena (`vista-previa` → `ficha`, `producto`,
+  `paginacion`, `portada`, `negocio`): la empaqueta el build de Functions, sin alias `@/`.
+- `env.spec.ts` toma todo «env punto NOMBRE» por una variable, **también en comentarios**:
+  por eso `borde.ts` desestructura `ASSETS`.
+- No se sumó ninguna dependencia (ni `wrangler` ni los tipos de Workers: van a mano).
+- Tests: `src/lib/vista-previa.spec.ts` (43) y `src/routes.spec.ts` (18). Mutaciones en
+  rojo el 2026-12-19: API caída que revienta **2**, sin cabeceras **1**, reescribir una
+  página fija que no dio 200 **1**, POST que consulta **1**, preguntar sin API **2**,
+  atrapar lo ajeno **6**, `/tienda/` tomada por categoría **4**, no quitar `noindex` **1**,
+  pisar la imagen de marca **1**, JSON-LD sin escapar **1**, subcategoría sin su madre
+  **1**, recorte a media palabra **1**, canónica de la página fija **1**, cabecera distinta
+  de `_headers` **2**, `_routes.json` con `/*` **12**, sin excluir `/tienda/` **1**.
+- ⚠️ **NO está probado en Cloudflare.** `borde.ts` no corre en ningún test y
+  `astro preview` no ejecuta Functions. Lo leído en la documentación (2026-12-19) y no
+  medido: que `ASSETS.fetch('/cascaras/producto/')` devuelve 200, que `caches.default`
+  guarda, y que `_routes.json` empareja como lo interpreta el test. **Primer paso tras
+  desplegar**: `curl -s https://bananolab-3d.com/producto/<slug>/ | findstr "<title>"`
+  tiene que traer el nombre del producto, y `/`, `/tienda/` e `/impresion-3d/` tienen que
+  seguir iguales. Si algo falla, borrar `functions/` y `_routes.json` vuelve al estado
+  anterior (las reglas de `_redirects` siguen ahí).
+
 ## Stack: Astro + React + Tailwind 4 + shadcn (migrado el 2026-10-15)
 
 Hasta el 2026-10-15 la tienda era HTML/CSS/JS **vanilla** (sin React). Se reescribió a
