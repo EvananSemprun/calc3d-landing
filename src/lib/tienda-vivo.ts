@@ -4,6 +4,7 @@ import {
   fetchInfo,
   fetchProductos,
   fetchProductosCompletos,
+  fetchTrabajos,
 } from './api';
 import { pedirUnaVez } from './una-vez';
 
@@ -17,3 +18,4 @@ export const completosEnVivo = () => pedirUnaVez('completos', fetchProductosComp
 export const categoriasEnVivo = () => pedirUnaVez('categorias', fetchCategorias);
 export const infoEnVivo = () => pedirUnaVez('info', fetchInfo);
 export const bannersEnVivo = () => pedirUnaVez('banners', fetchBanners);
+export const trabajosEnVivo = () => pedirUnaVez('trabajos', fetchTrabajos);

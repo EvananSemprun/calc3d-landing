@@ -161,3 +161,38 @@ describe('los chips opcionales solo completan el mensaje (2026-12-18)', () => {
     expect(await hrefDelBoton()).toContain('Es para: regalar');
   });
 });
+
+/** «Quiero uno así» de un trabajo entregado: un botón con el texto ya armado. */
+const abrirDesdeTrabajo = (texto: string) => {
+  const boton = document.createElement('button');
+  boton.setAttribute('data-bl', 'cotizar');
+  boton.setAttribute('data-bl-texto', texto);
+  document.body.appendChild(boton);
+  fireEvent.click(boton);
+};
+
+describe('cotizar desde un trabajo entregado', () => {
+  it('abre con el nombre del trabajo ya escrito y el botón de WhatsApp listo', async () => {
+    render(<PiezaAMedida />);
+    abrirDesdeTrabajo('Quiero algo como «Trofeo de torneo», que vi en la página.');
+    const campo = (await screen.findByLabelText(/qué necesitas/i)) as HTMLTextAreaElement;
+    expect(campo.value).toBe('Quiero algo como «Trofeo de torneo», que vi en la página.');
+    const boton = await screen.findByRole('link', { name: 'Escribir por WhatsApp' });
+    expect(decodeURIComponent(boton.getAttribute('href') ?? '')).toContain('Trofeo de torneo');
+  });
+
+  it('NO pisa lo que el cliente ya había escrito', async () => {
+    render(<PiezaAMedida />);
+    const enlace = document.createElement('a');
+    enlace.setAttribute('data-bl', 'cotizar');
+    document.body.appendChild(enlace);
+    fireEvent.click(enlace);
+    const campo = (await screen.findByLabelText(/qué necesitas/i)) as HTMLTextAreaElement;
+    fireEvent.change(campo, { target: { value: 'Una maceta de 20 cm en verde' } });
+    fireEvent.click(screen.getByRole('button', { name: 'cerrar' }));
+
+    abrirDesdeTrabajo('Quiero algo como «Trofeo de torneo», que vi en la página.');
+    const otraVez = (await screen.findByLabelText(/qué necesitas/i)) as HTMLTextAreaElement;
+    expect(otraVez.value).toBe('Una maceta de 20 cm en verde');
+  });
+});

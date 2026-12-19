@@ -1,6 +1,7 @@
 // Cliente delgado de la API pública de la tienda (solo lectura). El mismo
 // `fetch` sirve en el build (Node) y en el navegador. Las ESCRITURAS (pedidos,
 // piezas a medida, subida de foto) llegan con el carrito, en otra tarea.
+import type { Trabajo } from './trabajos';
 import type { Categoria } from './catalogo';
 import type { Banner } from './banner';
 import { adapt, type ProductoApi, type ProductoVitrina } from './producto';
@@ -92,6 +93,12 @@ export function fetchInfo(): Promise<InfoApi> {
 export async function fetchBanners(): Promise<Banner[]> {
   const { banners } = await getJson<{ banners: Banner[] }>('/public/store/banners');
   return banners ?? [];
+}
+
+/** Trabajos entregados que el dueño publicó en el panel, en su orden. [] si no hay. */
+export async function fetchTrabajos(): Promise<Trabajo[]> {
+  const { trabajos } = await getJson<{ trabajos: Trabajo[] }>('/public/store/trabajos');
+  return trabajos ?? [];
 }
 
 /** Flash Sale: ventana activa con productos EN OFERTA, ya en la forma de la vitrina.

@@ -152,6 +152,45 @@ Lo antes posible). Los grupos y la regla viven en `lib/consulta.ts`.
   líneas en el orden de los clics (1 de función pura), rótulo de un grupo sin elegir (6),
   un valor ajeno al grupo viaja (1).
 
+## Trabajos entregados: los carga el panel, la tienda los lee en vivo (2026-12-19)
+
+Sección «Trabajos que ya entregamos» en la portada (después de los beneficios) y en
+`/impresion-3d/`. Decisión del dueño: los trabajos se gestionan en el **panel** (Tienda →
+Trabajos entregados: crear, ordenar, publicar u ocultar, asignar un producto) y la tienda
+los pide a `GET /public/store/trabajos`. Ver el `CLAUDE.md` de la API.
+
+- `lib/trabajos.ts` (reglas puras), `components/trabajos/TrabajosEnVivo.tsx` (la isla,
+  `client:visible`), `fetchTrabajos` en `lib/api.ts` y `trabajosEnVivo` en
+  `lib/tienda-vivo.ts`.
+- ⚠️ **NO se hornean**: la isla arranca vacía y pregunta al montar, así que prender o
+  apagar un trabajo no pide despliegue y el build no gana una dependencia más de la API.
+- ⚠️ **Sin trabajos publicados —o con la API caída— no se dibuja NADA**, ni el título. Es
+  la regla de «nada de trabajos inventados»: acá no hay ni puede haber uno escrito a mano.
+- **«Quiero uno así» tiene dos formas** (`destinoDeTrabajo`): con `productSlug` es un
+  ENLACE a la ficha; sin él es un BOTÓN `data-bl="cotizar"` con `data-bl-texto`, que
+  `PiezaAMedida` lee para abrir el modal con «Quiero algo como «…», que vi en la página.»
+  ya escrito. La API solo manda `productSlug` si el producto está publicado.
+- ⚠️ **El texto sugerido NUNCA pisa lo que el cliente ya escribió**: el modal conserva su
+  texto al cerrarse, y solo se precarga si el campo está vacío.
+- Es un `<button>` y no un `<a href="#">` a propósito: `WhatsappCotizar` rellena solo
+  `a[data-bl="cotizar"]`, y un botón que la isla dibuja después de esa pasada quedaría
+  con `href="#"`.
+- Estilos: reusa `card cat-card` + `.trabajo-*` en `global.css`.
+- Tests: `lib/trabajos.spec.ts` (7), `components/trabajos/TrabajosEnVivo.spec.tsx` (6) y
+  2 en `PiezaAMedida.spec.tsx`. Mutaciones en rojo el 2026-12-19: sección vacía dibujada
+  **3**, sin filtrar los sin foto **1**, todos a cotizar **2**, todos a ficha **3**, botón
+  sin texto **1**, botón sin el marcador `cotizar` **1**, comillas sin frase **1**, filtro
+  que acepta sin foto **2** / título en blanco **1** / no-lista **1**, modal que ignora el
+  texto **12**, modal que pisa lo escrito **1**.
+- ⚠️ **`beforeEach(() => mock.mockReset())` SIN llaves rompe el test del rechazo**: la
+  flecha DEVUELVE el mock, vitest toma una función devuelta por `beforeEach` como limpieza
+  y la llama al terminar; con un `mockRejectedValue` puesto, el test sale rojo con el error
+  simulado aunque el código lo atrape. Siempre con llaves.
+- ⚠️ **No se vio con datos en un navegador** el 2026-12-19: la base local no tiene
+  trabajos (la foto se sube a R2 desde el panel) y el `astro dev` de la vista previa no
+  logró conectarse a la API local. Lo cubren los tests de jsdom; el aspecto real se mira
+  al cargar el primer trabajo.
+
 ## Stack: Astro + React + Tailwind 4 + shadcn (migrado el 2026-10-15)
 
 Hasta el 2026-10-15 la tienda era HTML/CSS/JS **vanilla** (sin React). Se reescribió a

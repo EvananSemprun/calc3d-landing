@@ -835,6 +835,25 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     background: var(--surface-2, #0e1a2b);
   }
   .cat-card-cuerpo { padding: 14px 16px 16px; }
+  /* Trabajos entregados: la tarjeta de categoría con texto y un botón al pie. La columna
+     es flex para que «Quiero uno así» quede alineado abajo en toda la fila. */
+  .trabajo-card { display: flex; flex-direction: column; height: 100%; }
+  .trabajo-cuerpo { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .trabajo-frase { margin: 0; font-style: italic; color: var(--text-dim); font-size: 0.9375rem; }
+  .trabajo-accion {
+    margin-top: auto;
+    padding: 8px 0 0;
+    align-self: flex-start;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--yellow);
+    cursor: pointer;
+    text-align: left;
+  }
+  .trabajo-accion:hover { text-decoration: underline; }
+  .trabajo-accion:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; border-radius: 4px; }
   .shop-state { text-align: center; padding: 60px 0; color: var(--text-dim); }
   .shop-state strong {
     display: block;

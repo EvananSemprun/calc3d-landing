@@ -31,8 +31,13 @@ export default function PiezaAMedida() {
   useEffect(() => {
     const onClickDoc = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (target.closest('[data-bl="cotizar"]')) {
+      const disparador = target.closest<HTMLElement>('[data-bl="cotizar"]');
+      if (disparador) {
         e.preventDefault();
+        // «Quiero uno así» de un trabajo entregado trae el texto ya armado. ⚠️ Solo se
+        // escribe si el campo está VACÍO: nunca pisa lo que el cliente ya escribió.
+        const sugerido = disparador.dataset.blTexto;
+        if (sugerido) setDescripcion((actual) => (actual.trim() ? actual : sugerido));
         setAbierto(true);
         if (!info) {
           setInfoListo(false);

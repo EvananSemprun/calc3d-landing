@@ -11,6 +11,7 @@
 import Base from '../../layouts/Base.astro';
 import LinkButton from '../../components/LinkButton.astro';
 import CtaCotizar from '../../components/CtaCotizar.astro';
+import TrabajosEnVivo from '../../components/trabajos/TrabajosEnVivo';
 import impresora from '../../assets/brand/impresora-3d.png';
 
 const usosPorPieza = [
@@ -105,6 +106,9 @@ const usos = [
       </div>
     </div>
   </section>
+
+  {/* Trabajos reales cargados en el panel. Sin ninguno publicado, no se dibuja. */}
+  <TrabajosEnVivo client:visible />
 
   {/*
     Contenido PROPIO de esta página (es la que posiciona en buscadores): qué decisiones

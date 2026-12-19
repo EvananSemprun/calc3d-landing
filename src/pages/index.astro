@@ -12,8 +12,10 @@
  * El build necesita la API arriba (categorías, productos, info); los BANNERS son la
  * excepción: si fallan, el hero usa su arte propio (ver `cargarTienda`).
  *
- * NO hay contadores inventados, reseñas ni portafolio: solo lo que es verdad. Los datos del
- * negocio (ciudad, entregas, pagos, horario) y la FAQ viven en `lib/negocio.ts`.
+ * NO hay contadores ni reseñas inventadas: solo lo que es verdad. Los trabajos entregados
+ * son los REALES que el dueño carga en el panel (`TrabajosEnVivo`); sin ninguno, no hay
+ * sección. Los datos del negocio (ciudad, entregas, pagos, horario) y la FAQ viven en
+ * `lib/negocio.ts`.
  */
 import Base from '../layouts/Base.astro';
 import HeroEnVivo from '../components/inicio/HeroEnVivo';
@@ -24,6 +26,7 @@ import FlashSale from '../components/inicio/FlashSale';
 import CategoriasEnVivo from '../components/catalogo/CategoriasEnVivo';
 import ColeccionEnVivo from '../components/catalogo/ColeccionEnVivo';
 import DestacadosEnVivo from '../components/catalogo/DestacadosEnVivo';
+import TrabajosEnVivo from '../components/trabajos/TrabajosEnVivo';
 import TarjetaProducto from '../components/catalogo/TarjetaProducto';
 import Beneficios from '../components/Beneficios.astro';
 import Pasos from '../components/Pasos.astro';
@@ -85,6 +88,9 @@ const datosEstructurados = [jsonLdDeNegocio(Astro.site?.href), jsonLdDeFaq(PREGU
   <Vias />
 
   <Beneficios beneficios={beneficios} />
+
+  {/* Solo los REALES, cargados en el panel: sin ninguno publicado, no se dibuja. */}
+  <TrabajosEnVivo client:visible />
 
   <section id="como-trabajamos" class="section section--blue">
     <div class="container">
