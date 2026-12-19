@@ -8,6 +8,7 @@
 import { Badge } from '@/components/ui/badge';
 import Cruce, { useCruce } from '@/components/ui/Cruce';
 import Foto from '@/components/ui/Foto';
+import { TAMANOS } from '@/lib/foto-url';
 import { equivalenteEnMoneda } from '@/lib/precio';
 import { hayRecargo, lineaDeTarjeta, rutaFicha, textoDeEntrega, textoDeMinimo, type ProductoVitrina } from '@/lib/producto';
 import type { TasaApi } from '@/lib/api';
@@ -68,6 +69,7 @@ export default function TarjetaProducto({
             src={p.image.url}
             alt={p.image.alt || p.name}
             loading="lazy"
+            sizes={TAMANOS.tarjeta}
             prioridad={prioridad}
             {...(p.image.width && p.image.height ? { width: p.image.width, height: p.image.height } : {})}
           />

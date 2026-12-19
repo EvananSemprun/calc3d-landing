@@ -1,4 +1,5 @@
 import Foto from '@/components/ui/Foto';
+import { TAMANOS } from '@/lib/foto-url';
 import { trabajosEnVivo } from '@/lib/tienda-vivo';
 import { destinoDeTrabajo, trabajosParaMostrar, type Trabajo } from '@/lib/trabajos';
 import { useEnVivo } from '@/lib/vivo';
@@ -37,7 +38,7 @@ export default function TrabajosEnVivo() {
               <li key={`${trabajo.imageUrl}-${i}`}>
                 <article className="card cat-card trabajo-card">
                   {/* Decorativa: el título está debajo y repetirlo es ruido para el lector de pantalla. */}
-                  <Foto className="cat-card-foto" src={trabajo.imageUrl} alt="" loading="lazy" />
+                  <Foto className="cat-card-foto" src={trabajo.imageUrl} alt="" loading="lazy" sizes={TAMANOS.tarjeta} />
                   <div className="cat-card-cuerpo trabajo-cuerpo">
                     <h3 className="text-lg font-semibold">{trabajo.titulo}</h3>
                     {trabajo.paraQuien && <p className="dim text-sm">{trabajo.paraQuien}</p>}

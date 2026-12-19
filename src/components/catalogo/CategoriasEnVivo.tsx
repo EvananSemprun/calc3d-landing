@@ -1,4 +1,5 @@
 import Foto from '@/components/ui/Foto';
+import { TAMANOS } from '@/lib/foto-url';
 import { fetchCategorias, fetchProductosCompletos } from '@/lib/api';
 import { raicesConProductos, rutaDeCategoria } from '@/lib/paginacion';
 import { useEnVivo } from '@/lib/vivo';
@@ -65,7 +66,7 @@ export default function CategoriasEnVivo({
                     tiene imagen en la base. Decorativa (`alt=""`): el nombre está
                     debajo y repetirlo sería ruido para quien usa lector de pantalla. */}
                 {c.portada ? (
-                  <Foto className="cat-card-foto" src={c.portada.url} alt="" loading="lazy" />
+                  <Foto className="cat-card-foto" src={c.portada.url} alt="" loading="lazy" sizes={TAMANOS.tarjeta} />
                 ) : (
                   <div className="cat-card-foto ph" data-label="sin foto" />
                 )}

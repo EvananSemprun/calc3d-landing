@@ -2,6 +2,7 @@
 // cruce corto cuando la foto llega.
 import { useEffect, useRef } from 'react';
 import { marcarCargando } from '@/lib/foto';
+import { fotoAchicada, srcsetDeFoto } from '@/lib/foto-url';
 import type { PropsDeCruce } from '@/components/ui/Cruce';
 
 /**
@@ -31,6 +32,18 @@ interface Props extends PropsDeCruce {
   loading?: 'lazy' | 'eager';
   width?: number;
   height?: number;
+  /**
+   * Cuánto ocupa en pantalla (`TAMANOS` de `lib/foto-url`). Con él, y con las fotos
+   * achicables encendidas, el navegador elige entre tres anchos. ⚠️ Sin `sizes` NO se
+   * pone `srcset`: el navegador asumiría 100vw y bajaría la más grande.
+   */
+  sizes?: string;
+  /**
+   * Un ancho FIJO en vez de `srcset`: cambia el `src` por una sola dirección. Es lo que
+   * usa la galería, cuyo cruce depende de que la miniatura y la principal sean la MISMA
+   * dirección (ver `Galeria.tsx`).
+   */
+  ancho?: number;
 }
 
 /**
@@ -64,8 +77,14 @@ export default function Foto({
   loading,
   width,
   height,
+  sizes,
+  ancho,
   'data-cruce': cruce,
 }: Props) {
+  // Las dos devuelven lo de siempre (el `src` tal cual, sin `srcset`) mientras
+  // `PUBLIC_FOTOS_ACHICAR` esté vacía: ver el aviso de `lib/foto-url.ts`.
+  const srcFinal = ancho ? fotoAchicada(src, ancho) : src;
+  const srcSet = sizes && !ancho ? srcsetDeFoto(src) : undefined;
   const ref = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
@@ -82,7 +101,8 @@ export default function Foto({
   return (
     <img
       ref={ref}
-      src={src}
+      src={srcFinal}
+      {...(srcSet ? { srcSet, sizes } : {})}
       alt={alt}
       className={className}
       loading={loading}

@@ -241,6 +241,44 @@ API y le reescribe título, descripción, canónica, `og:*` y —en fichas— el
   seguir iguales. Si algo falla, borrar `functions/` y `_routes.json` vuelve al estado
   anterior (las reglas de `_redirects` siguen ahí).
 
+## Fotos achicadas por Cloudflare — APAGADO hasta que el dueño lo prenda (2026-12-19)
+
+Decisión D3 = A (Cloudflare Images Transformations, gratis hasta 5.000 transformaciones
+únicas al mes; no toca la API ni R2). `lib/foto-url.ts` arma
+`https://<dominio>/cdn-cgi/image/width=…,format=auto,onerror=redirect/<ruta>` y `<Foto>`
+lo usa de dos maneras:
+
+- **`sizes`** → `srcset` con tres anchos y el original de respaldo en `src`. Lo llevan
+  `TarjetaProducto`, `TarjetaIndice` (las dos con `TAMANOS.tarjeta`, un test lo exige),
+  las tarjetas de categoría y los trabajos entregados.
+- **`ancho`** → UNA dirección fija en `src`, sin `srcset`. Lo llevan la galería de la ficha
+  (principal y miniaturas al MISMO ancho: su cruce depende de que sean la misma dirección,
+  ver `Galeria.tsx`) y la miniatura del carrito.
+- ⚠️ **Todo esto no hace NADA mientras `PUBLIC_FOTOS_ACHICAR` esté vacía**, que es como
+  queda. Con Transformations sin activar, `/cdn-cgi/image/` da 404: prender la variable
+  antes deja la tienda sin una sola foto. **Orden para prenderlo**: (1) el dueño activa
+  Images → Transformations en la zona `bananolab-3d.com`; (2) se abre a mano
+  `https://fotos.bananolab-3d.com/cdn-cgi/image/width=400,format=auto/<una foto real>` y
+  tiene que verse; (3) recién ahí `PUBLIC_FOTOS_ACHICAR=fotos.bananolab-3d.com` en las
+  variables de Pages y un despliegue. Para apagarlo: vaciar la variable y desplegar.
+- ⚠️ **Los anchos son tres (400, 800, 1200) y `fotoAchicada` sube cualquier otro al
+  siguiente de la lista**: el cupo se cuenta por foto × ancho, y un ancho libre por
+  componente lo gasta sin que nadie lo decida. Tres por foto = unas 1.600 fotos de cupo.
+- No se achican: otro dominio, `http`, rutas del sitio, `blob:`, SVG, GIF ni una dirección
+  ya achicada.
+- **Fuera a propósito**: el hero y los banners (`<img>` propio, candidatos a LCP con su
+  propia historia de mediciones) y la foto que sube el cliente al personalizar.
+- ⚠️ **`TAMANOS.tarjeta` sale de la grilla de `global.css`** (1 columna hasta 560 px, 2
+  hasta 900, 3 después). Si la grilla cambia, hay que cambiarlo.
+- Tests: `lib/foto-url.spec.ts` (17) y 4 en `Foto.spec.tsx`. Mutaciones en rojo: otro
+  dominio **1** (o **3** si compara mal con la variable vacía), re-achicar / SVG / GIF
+  **3**, ancho libre **1**, sin `onerror=redirect` **6**, perder la consulta **1**,
+  `srcset` sin `sizes` **1**, `src` pisado junto al `srcset` **2**, `ancho` ignorado
+  **1**, `srcset` junto con `ancho` **1**, el índice con otro `sizes` **1**.
+- ⚠️ **Sin medir**: el plan pedía el antes y el después con el arnés del 10/11. No se
+  puede hasta que esté prendido en producción con fotos reales. Tampoco está probado que
+  `onerror=redirect` y el origen R2 se lleven bien: es lo que comprueba el paso (2).
+
 ## Stack: Astro + React + Tailwind 4 + shadcn (migrado el 2026-10-15)
 
 Hasta el 2026-10-15 la tienda era HTML/CSS/JS **vanilla** (sin React). Se reescribió a

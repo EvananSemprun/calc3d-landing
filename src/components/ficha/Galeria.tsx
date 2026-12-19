@@ -38,6 +38,9 @@
 // producción (medido el mismo día: de los 13 productos, ninguno tiene más de una foto ni
 // fotos por opción).
 import Foto from '@/components/ui/Foto';
+// ⚠️ La principal y las miniaturas piden el MISMO ancho a propósito: el cruce de arriba
+// (punto 3) depende de que sean la misma dirección y ya esté en la caché.
+import { ANCHO_DE_GALERIA } from '@/lib/foto-url';
 import { useCruce } from '@/components/ui/Cruce';
 import type { FotoApi } from '@/lib/producto';
 
@@ -63,6 +66,7 @@ export default function Galeria({ fotos, activa, onElegir, nombre }: Props) {
           className="pdp-main"
           src={principal.url}
           alt={principal.alt || nombre}
+          ancho={ANCHO_DE_GALERIA}
           prioridad
           {...cruce}
         />
@@ -82,7 +86,7 @@ export default function Galeria({ fotos, activa, onElegir, nombre }: Props) {
             >
               {/* Sin `loading="lazy"`: están arriba del pliegue, al lado de la foto
                   grande, así que diferirlas retrasa la descarga sin ganar nada. */}
-              <Foto src={f.url} alt={f.alt || ''} />
+              <Foto src={f.url} alt={f.alt || ''} ancho={ANCHO_DE_GALERIA} />
             </button>
           ))}
         </div>

@@ -8,6 +8,7 @@ import type { TasaApi } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import Cruce, { useCruce } from '@/components/ui/Cruce';
 import Foto from '@/components/ui/Foto';
+import { TAMANOS } from '@/lib/foto-url';
 import { equivalenteEnMoneda } from '@/lib/precio';
 import { rutaFicha } from '@/lib/producto';
 import type { EntradaIndice } from '@/lib/paginacion';
@@ -34,6 +35,7 @@ export default function TarjetaIndice({ entrada: e, tasa }: { entrada: EntradaIn
             src={e.image.url}
             alt={e.image.alt || e.name}
             loading="lazy"
+            sizes={TAMANOS.tarjeta}
             {...(e.image.width && e.image.height ? { width: e.image.width, height: e.image.height } : {})}
           />
         ) : (

@@ -25,6 +25,7 @@
 //     mientras la info viaja se dice que está en camino, que no es lo mismo que faltar.
 import { useEffect, useState } from 'react';
 import Foto from '@/components/ui/Foto';
+import { ANCHO_DE_MINIATURA } from '@/lib/foto-url';
 import Cantidad from '@/components/ui/Cantidad';
 import PreguntaNombres from '@/components/ficha/PreguntaNombres';
 import { pideNombresLaSeleccion } from '@/lib/restricciones';
@@ -197,7 +198,7 @@ export default function Carrito() {
               return (
                 <div className="cart-row" key={clave}>
                   {i.imagen ? (
-                    <Foto className="cart-thumb" src={i.imagen.url} alt="" />
+                    <Foto className="cart-thumb" src={i.imagen.url} alt="" ancho={ANCHO_DE_MINIATURA} />
                   ) : (
                     <div className="ph cart-thumb" data-label="sin foto" />
                   )}

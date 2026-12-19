@@ -30,6 +30,7 @@ import Foto from './Foto';
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 const img = () => screen.getByAltText('Un reno');
@@ -86,5 +87,42 @@ describe('<Foto>', () => {
     expect(img()).toHaveAttribute('data-cargando');
     vi.advanceTimersByTime(TECHO_CARGA_MS);
     expect(img()).not.toHaveAttribute('data-cargando');
+  });
+});
+
+describe('<Foto> achicada por Cloudflare (2026-12-19)', () => {
+  const FOTO = 'https://fotos.bananolab-3d.com/org1/store/p1/reno.png';
+  const con = () => vi.stubEnv('PUBLIC_FOTOS_ACHICAR', 'fotos.bananolab-3d.com');
+
+  it('SIN la variable no hay srcset ni sizes, y el src es el de siempre', () => {
+    render(<Foto src={FOTO} alt="Un reno" sizes="50vw" ancho={1200} />);
+    expect(img()).toHaveAttribute('src', FOTO);
+    expect(img()).not.toHaveAttribute('srcset');
+    expect(img()).not.toHaveAttribute('sizes');
+  });
+
+  it('con la variable y `sizes`, ofrece los anchos y deja el original de respaldo en src', () => {
+    con();
+    render(<Foto src={FOTO} alt="Un reno" sizes="50vw" />);
+    expect(img().getAttribute('srcset')).toContain('/cdn-cgi/image/width=400,format=auto,onerror=redirect/');
+    expect(img().getAttribute('srcset')).toContain(' 1200w');
+    expect(img()).toHaveAttribute('sizes', '50vw');
+    expect(img()).toHaveAttribute('src', FOTO);
+  });
+
+  it('con la variable pero SIN `sizes` no hay srcset (sin sizes el navegador asume 100vw)', () => {
+    con();
+    render(<Foto src={FOTO} alt="Un reno" />);
+    expect(img()).not.toHaveAttribute('srcset');
+    expect(img()).toHaveAttribute('src', FOTO);
+  });
+
+  it('con `ancho` cambia el src por UNA dirección fija, sin srcset (la galería depende de eso)', () => {
+    con();
+    render(<Foto src={FOTO} alt="Un reno" ancho={1200} />);
+    expect(img().getAttribute('src')).toBe(
+      'https://fotos.bananolab-3d.com/cdn-cgi/image/width=1200,format=auto,onerror=redirect/org1/store/p1/reno.png',
+    );
+    expect(img()).not.toHaveAttribute('srcset');
   });
 });
