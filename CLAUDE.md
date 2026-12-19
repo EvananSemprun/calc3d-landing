@@ -279,6 +279,45 @@ lo usa de dos maneras:
   puede hasta que esté prendido en producción con fotos reales. Tampoco está probado que
   `onerror=redirect` y el origen R2 se lleven bien: es lo que comprueba el paso (2).
 
+## Portada: «desde» consistente, sin repetidos y WhatsApp horneado (2026-12-19)
+
+Tres detalles de la fase 6 del plan de mejoras, los tres solo de este repo.
+
+- **El mismo producto decía «$8.00» en la colección y «desde $8.00» en destacados.** La
+  API manda los productos de una colección en modo TARJETA, sin los recargos de las
+  opciones, y `hayRecargo` necesita esos recargos. `franjaDePortada(coleccion, tope,
+  completos)` cambia cada producto por su versión del catálogo completo (el que no esté,
+  se queda como vino). No se tocó la API. ⚠️ La **página** de una colección
+  (`/coleccion/<slug>/`) sigue con el modo tarjeta: ahí el «desde» puede faltar todavía.
+- **Destacados no repite lo que ya muestra la colección**, justo arriba:
+  `destacadosDe(productos, tope, idsDeFranja(franja))`. Solo en la portada
+  (`sinLosDeLaColeccion`); cuentan los que la franja MUESTRA, no toda la colección.
+  ⚠️ Si la colección contiene todo el catálogo, destacados queda vacío y no se dibuja.
+  Si la colección no se puede leer, no se excluye nada.
+- Las dos franjas piden lo mismo (colección y catálogo completo) con `coleccionEnVivo` y
+  `completosEnVivo` de `lib/tienda-vivo.ts`: una petición de cada una, no dos. ⚠️ En un
+  test, `olvidarTodo()` en el `beforeEach` o cada caso ve la respuesta del anterior.
+- **Los enlaces de WhatsApp nacen con el teléfono HORNEADO** (`enlaceDeCotizar` de
+  `lib/telefono.ts`, la ÚNICA definición del enlace: build y navegador): botón flotante,
+  `LinkButton cotizar`, pie y hero. Sirven sin JavaScript y desde el primer instante; el
+  flotante ya no nace oculto si hay teléfono. `WhatsappCotizar` sigue refrescándolos (el
+  teléfono puede cambiar después del último despliegue) y escondiéndolos si no hay.
+  Con JavaScript nada cambia: `PiezaAMedida` sigue interceptando los `cotizar`.
+  ⚠️ **No horneado**: el botón «Quiero uno así» de los trabajos entregados (se dibuja en
+  el navegador, sin JavaScript no existe).
+- Tests: `portada.spec.ts` (+5), `DestacadosEnVivo.spec.tsx` (5, nuevo),
+  `telefono.spec.ts` (+10) y `HeroEnVivo.cotizar.spec.tsx` (3). Mutaciones en rojo: franja
+  sin enriquecer **2**, perder al que no está en el catálogo completo **11**, destacados
+  sin excluir **2**, excluir después del tope **1**, pantalla sin pasar el catálogo **1**,
+  catálogo caído que tumba la colección **1**, ignorar la marca **1**, excluir siempre
+  **1**, colección caída que tumba destacados **1**, enlace sin teléfono **4**, otro
+  saludo **1**, flotante siempre oculto **1**, `LinkButton` sin hornear **1**.
+- Visto en el HTML construido (2026-12-19, API local): los enlaces salen con `wa.me` en
+  `/`, `/impresion-3d/`, la 404 y las páginas fijas. **No visto en navegador.**
+- ⚠️ **`pnpm test:dist` da 2 rojos contra la base LOCAL** (2 productos, ninguno con foto;
+  el guardián pide un listado de más de 3 con fotos). No es de estos cambios: contra el
+  catálogo de producción tiene con qué medir.
+
 ## Stack: Astro + React + Tailwind 4 + shadcn (migrado el 2026-10-15)
 
 Hasta el 2026-10-15 la tienda era HTML/CSS/JS **vanilla** (sin React). Se reescribió a

@@ -1,4 +1,6 @@
 ---
+import { cargarTienda } from '../lib/tienda-build';
+import { enlaceDeCotizar } from '../lib/telefono';
 /**
  * Pie ÚNICO del sitio (porte de partials/footer.html).
  * `categorias` (opcional) son los enlaces de `#footerCats` del build; desde el 2026-12-10 la
@@ -18,6 +20,8 @@ interface Props {
 const { categorias = [] } = Astro.props;
 
 const anio = new Date().getFullYear();
+// Horneado: sirve sin JavaScript (ver `LinkButton`).
+const enlaceWa = enlaceDeCotizar((await cargarTienda()).info);
 const [usuarioDelCorreo, dominioDelCorreo] = NEGOCIO.correo.split('@');
 ---
 
@@ -54,7 +58,7 @@ const [usuarioDelCorreo, dominioDelCorreo] = NEGOCIO.correo.split('@');
         <h4>Contacto</h4>
         {/* `data-astro-reload`: con el `href` todavía en `#`, el router lo tomaría por
             una navegación y reemplazaría el <body>. Ver LinkButton.astro. */}
-        <a href="#" data-bl="cotizar" data-astro-reload class="flex items-center gap-2"><IconoRed red="whatsapp" />WhatsApp</a>
+        <a href={enlaceWa ?? '#'} data-bl="cotizar" data-astro-reload class="flex items-center gap-2"><IconoRed red="whatsapp" />WhatsApp</a>
         <a
           href="https://www.instagram.com/banano.lab/"
           target="_blank"

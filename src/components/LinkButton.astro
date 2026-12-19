@@ -17,6 +17,8 @@
 import type { HTMLAttributes } from 'astro/types';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from './ui/button';
+import { cargarTienda } from '../lib/tienda-build';
+import { enlaceDeCotizar } from '../lib/telefono';
 
 interface Props extends Omit<HTMLAttributes<'a'>, 'class'> {
   href: string;
@@ -28,12 +30,16 @@ interface Props extends Omit<HTMLAttributes<'a'>, 'class'> {
 
 const { href, variant = 'default', grande = true, cotizar = false, class: clase, ...resto } = Astro.props;
 
+// Un CTA de cotizar nace con el enlace HORNEADO (sirve sin JavaScript). Con JavaScript,
+// `PiezaAMedida` intercepta el clic y `WhatsappCotizar` refresca el teléfono.
+const enlace = cotizar ? enlaceDeCotizar((await cargarTienda()).info) : null;
+
 // El botón grande del sitio viejo (.btn-lg) es más alto que `size="lg"` de shadcn.
 const tamano = grande ? 'h-[3.4rem] px-8 text-lg' : '';
 ---
 
 <a
-  href={href}
+  href={enlace ?? href}
   class={cn(buttonVariants({ variant, size: 'lg' }), tamano, clase)}
   data-bl={cotizar ? 'cotizar' : undefined}
   data-astro-reload={cotizar ? true : undefined}

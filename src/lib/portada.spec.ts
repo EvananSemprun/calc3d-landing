@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adapt } from './producto';
-import { destacadosDe, franjaDePortada, TOPE_DESTACADOS, type ColeccionPortada } from './portada';
+import { destacadosDe, franjaDePortada, idsDeFranja, TOPE_DESTACADOS, type ColeccionPortada } from './portada';
+import { hayRecargo } from './producto';
 
 const con = (id: string) => adapt({ slug: id, name: id, priceUsd: 10, minQty: 1, badge: 'Nuevo' });
 const sin = (id: string) => adapt({ slug: id, name: id, priceUsd: 10, minQty: 1 });
@@ -82,5 +83,54 @@ describe('franjaDePortada', () => {
   it('un «Ver todo» a otra colección lleva a SU página, que ahora existe', () => {
     const f = franja(coleccion({ verTodo: { tipo: 'COLECCION', valor: 'regalos' } }), 8);
     expect(f.verTodoHref).toBe('/coleccion/regalos/');
+  });
+});
+
+describe('la colección y destacados no se contradicen (2026-12-19)', () => {
+  // La API manda los productos de una colección en modo TARJETA, sin los recargos de las
+  // opciones: el mismo árbol salía «$8.00» en la colección y «desde $8.00» en destacados.
+  const deTarjeta = (id: string) => adapt({ slug: id, name: `Pieza ${id}`, priceUsd: 8, minQty: 1 });
+  const completo = (id: string) =>
+    adapt({
+      slug: id,
+      name: `Pieza ${id}`,
+      priceUsd: 8,
+      minQty: 1,
+      optionGroups: [{ name: 'Tamaño', required: true, options: [{ value: 'Grande', priceDeltaUsd: 22 }] }],
+    });
+  const coleccion = (ids: string[]): ColeccionPortada => ({
+    slug: 'navidad',
+    titulo: 'Navidad',
+    subtitulo: null,
+    verTodo: { tipo: 'NONE', valor: null },
+    productos: ids.map(deTarjeta),
+  });
+
+  it('la franja usa la versión COMPLETA del producto cuando la tiene (así sabe decir «desde»)', () => {
+    const f = franjaDePortada(coleccion(['arbol', 'reno']), 8, [completo('arbol')]);
+    expect(f?.productos.map((p) => p.id)).toEqual(['arbol', 'reno']);
+    expect(hayRecargo(f!.productos[0])).toBe(true);
+    // El que no está en el catálogo completo se queda como vino: no desaparece.
+    expect(hayRecargo(f!.productos[1])).toBe(false);
+  });
+
+  it('sin catálogo completo la franja sale igual que siempre', () => {
+    expect(franjaDePortada(coleccion(['arbol']), 8)?.productos.map((p) => p.id)).toEqual(['arbol']);
+  });
+
+  it('destacados deja afuera los que ya están en la colección, y completa con los siguientes', () => {
+    const todos = ['a', 'b', 'c', 'd', 'e'].map(completo);
+    const r = destacadosDe(todos, 3, idsDeFranja(franjaDePortada(coleccion(['a', 'c']), 8)));
+    expect(r.map((p) => p.id)).toEqual(['b', 'd', 'e']);
+  });
+
+  it('sin colección no se excluye nada', () => {
+    expect(idsDeFranja(null).size).toBe(0);
+    expect(destacadosDe(['a', 'b'].map(completo), 8, idsDeFranja(null)).map((p) => p.id)).toEqual(['a', 'b']);
+  });
+
+  it('solo cuentan los que la franja MUESTRA: lo que quedó tras el tope sí puede ser destacado', () => {
+    const franja = franjaDePortada(coleccion(['a', 'b', 'c']), 2);
+    expect([...idsDeFranja(franja)]).toEqual(['a', 'b']);
   });
 });

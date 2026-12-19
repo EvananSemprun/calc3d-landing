@@ -22,9 +22,15 @@ export const TOPE_DESTACADOS = 8;
  * por eso es genérica — el catálogo la aplica sobre el índice liviano (`EntradaIndice`),
  * que trae `badge`. Una sola definición de «destacado» para la portada y el catálogo.
  */
-export function destacadosDe<T extends { badge?: string | null }>(productos: readonly T[], tope: number): T[] {
-  const conBadge = productos.filter((p) => p.badge);
-  const sinBadge = productos.filter((p) => !p.badge);
+export function destacadosDe<T extends { badge?: string | null; id?: string }>(
+  productos: readonly T[],
+  tope: number,
+  /** Los que ya se ven en la colección de la portada: no se repiten acá (2026-12-19). */
+  excluir: ReadonlySet<string> = new Set(),
+): T[] {
+  const candidatos = productos.filter((p) => !(p.id && excluir.has(p.id)));
+  const conBadge = candidatos.filter((p) => p.badge);
+  const sinBadge = candidatos.filter((p) => !p.badge);
   return [...conBadge, ...sinBadge].slice(0, tope);
 }
 
@@ -64,15 +70,31 @@ export interface FranjaPortada {
  * El «Ver todo» a otra COLECCIÓN lleva a su página (`/coleccion/<slug>/`). La API ya lo
  * degrada a NONE si esa colección no tiene página hoy (oculta, vencida o borrada).
  */
-export function franjaDePortada(coleccion: ColeccionPortada | null, tope: number): FranjaPortada | null {
+export function franjaDePortada(
+  coleccion: ColeccionPortada | null,
+  tope: number,
+  /**
+   * El catálogo COMPLETO. La API manda los productos de una colección en modo tarjeta,
+   * sin los recargos de las opciones, y sin ellos la tarjeta no sabe si su precio es un
+   * piso: el mismo producto decía «$8.00» acá y «desde $8.00» en destacados. Cada producto
+   * se cambia por su versión completa; el que no esté, se queda como vino.
+   */
+  completos: readonly ProductoVitrina[] = [],
+): FranjaPortada | null {
   if (!coleccion) return null;
+  const porId = new Map(completos.map((p) => [p.id, p]));
   const { tipo, valor } = coleccion.verTodo;
   return {
     titulo: coleccion.titulo,
     subtitulo: coleccion.subtitulo,
     verTodoHref: valor ? rutaDeVerTodo(tipo, valor) : null,
-    productos: coleccion.productos.slice(0, tope),
+    productos: coleccion.productos.slice(0, tope).map((p) => porId.get(p.id) ?? p),
   };
+}
+
+/** Los productos que la franja de la colección MUESTRA (después del tope). */
+export function idsDeFranja(franja: FranjaPortada | null): ReadonlySet<string> {
+  return new Set((franja?.productos ?? []).map((p) => p.id));
 }
 
 /** Adónde lleva un «Ver todo» por SLUG. NONE no lleva a ningún lado. */

@@ -18,17 +18,8 @@
 
 <script>
   import { fetchInfo } from '../lib/api';
+  import { enlaceDeCotizar } from '../lib/telefono';
 
-  // Misma regla que el panel y que la tienda vieja: dígitos y "0" inicial -> 58.
-  function telefonoInternacional(crudo: string | null): string {
-    const digitos = (crudo ?? '').replace(/\D/g, '');
-    return digitos.startsWith('0') ? `58${digitos.slice(1)}` : digitos;
-  }
-
-  // ⚠️ DOS marcadores, y la diferencia importa: `cotizar` lo INTERCEPTA `PiezaAMedida`
-  // para abrir su modal, y `wa-directo` no — es el botón flotante, que tiene que abrir el
-  // chat y nada más. Los dos se rellenan con el mismo teléfono desde acá; si se llenara
-  // solo uno, el otro quedaría en `href="#"`, que es un botón de venta muerto.
   const enlaces = () =>
     Array.from(
       document.querySelectorAll<HTMLAnchorElement>('a[data-bl="cotizar"], a[data-bl="wa-directo"]'),
@@ -56,12 +47,10 @@
   async function pintar() {
     if (enlaces().length === 0) return;
     try {
-      const { whatsappPhone, businessName } = await info();
-      const tel = telefonoInternacional(whatsappPhone);
-      if (!tel) return ocultar();
-      const mensaje = encodeURIComponent(`Hola ${businessName}, quiero cotizar un trabajo.`);
+      const enlace = enlaceDeCotizar(await info());
+      if (!enlace) return ocultar();
       enlaces().forEach((a) => {
-        a.href = `https://wa.me/${tel}?text=${mensaje}`;
+        a.href = enlace;
         a.target = '_blank';
         a.rel = 'noopener';
         // El botón flotante NACE oculto (ver `BotonWhatsapp.astro`): recién acá se sabe

@@ -30,11 +30,14 @@ export default function HeroEnVivo({
   slidesIniciales,
   rutasDeCategoria = {},
   arte,
+  enlaceCotizar = null,
 }: {
   slidesIniciales: Banner[];
   rutasDeCategoria?: Record<string, string>;
   /** El arte de marca, para cuando no hay ningún banner. */
   arte: { src: string; width: number; height: number };
+  /** El enlace de WhatsApp horneado en el build (`enlaceDeCotizar`); sin él, «#». */
+  enlaceCotizar?: string | null;
 }) {
   const { datos: slides } = useEnVivo(slidesIniciales, async () => bannersDeHero(await fetchBanners()));
   const [activa, setActiva] = useState(0);
@@ -75,7 +78,7 @@ export default function HeroEnVivo({
               {/* `data-bl="cotizar"`: el teléfono lo completa `WhatsappCotizar` al cargar.
                   `data-astro-reload` evita que el router trate el `#` como navegación. */}
               <a
-                href="#"
+                href={enlaceCotizar ?? '#'}
                 data-bl="cotizar"
                 data-astro-reload
                 className={buttonVariants({ variant: 'outline', size: 'lg' })}
@@ -147,7 +150,7 @@ export default function HeroEnVivo({
                     {href ? 'Ver más' : 'Ver el catálogo'}
                   </a>
                   <a
-                    href="#"
+                    href={enlaceCotizar ?? '#'}
                     data-bl="cotizar"
                     data-astro-reload
                     className={buttonVariants({ variant: 'outline', size: 'lg' })}

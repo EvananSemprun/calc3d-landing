@@ -17,14 +17,23 @@
  * 390 px. Lo que sí hace falta es el hueco inferior de iOS (`safe-area`), o en un iPhone
  * queda debajo de la barra del navegador.
  */
+import { cargarTienda } from '../lib/tienda-build';
+import { enlaceDeCotizar } from '../lib/telefono';
+
+// El enlace se HORNEA con el teléfono del build: así sirve sin JavaScript y desde el
+// primer instante. `WhatsappCotizar` lo refresca en el navegador (o lo esconde si el
+// negocio se quedó sin teléfono).
+const enlace = enlaceDeCotizar((await cargarTienda()).info);
 ---
 
 <a
   class="wa-flotante"
-  href="#"
+  href={enlace ?? '#'}
   data-bl="wa-directo"
   data-astro-reload
-  hidden
+  target={enlace ? '_blank' : undefined}
+  rel={enlace ? 'noopener' : undefined}
+  hidden={!enlace}
   aria-label="Escribirnos por WhatsApp"
 >
   <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">

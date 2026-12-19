@@ -1,8 +1,9 @@
 import TarjetaProducto from './TarjetaProducto';
 import Carrusel from '@/components/ui/Carrusel';
-import { fetchProductosCompletos, type TasaApi } from '@/lib/api';
-import { destacadosDe } from '@/lib/portada';
+import type { TasaApi } from '@/lib/api';
+import { destacadosDe, franjaDePortada, idsDeFranja } from '@/lib/portada';
 import type { ProductoVitrina } from '@/lib/producto';
+import { coleccionEnVivo, completosEnVivo } from '@/lib/tienda-vivo';
 import { useEnVivo } from '@/lib/vivo';
 
 /**
@@ -25,6 +26,7 @@ export default function DestacadosEnVivo({
   verTodo = false,
   categoria,
   fila = false,
+  sinLosDeLaColeccion = false,
 }: {
   inicial: ProductoVitrina[];
   tope: number;
@@ -35,10 +37,20 @@ export default function DestacadosEnVivo({
   categoria?: string;
   /** Fila deslizable en vez de grilla: para una colección, donde se espera desplazar. */
   fila?: boolean;
+  /** En la portada: no repetir lo que ya muestra la franja de la colección, justo arriba. */
+  sinLosDeLaColeccion?: boolean;
 }) {
   const { datos } = useEnVivo(inicial, async () => {
-    const todos = await fetchProductosCompletos();
-    return destacadosDe(categoria ? todos.filter((p) => p.cat === categoria) : todos, tope);
+    // Si la colección no se puede leer no se excluye nada: mejor repetir que vaciar.
+    const [todos, coleccion] = await Promise.all([
+      completosEnVivo(),
+      sinLosDeLaColeccion ? coleccionEnVivo().catch(() => null) : null,
+    ]);
+    return destacadosDe(
+      categoria ? todos.filter((p) => p.cat === categoria) : todos,
+      tope,
+      idsDeFranja(franjaDePortada(coleccion, tope)),
+    );
   });
   // ⚠️ Un id fijo se repetiría al haber DOS franjas en la portada, y `aria-labelledby`
   // apuntaría siempre a la primera.

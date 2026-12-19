@@ -1,7 +1,8 @@
 import TarjetaProducto from './TarjetaProducto';
 import Carrusel from '@/components/ui/Carrusel';
-import { fetchColeccion, type TasaApi } from '@/lib/api';
+import type { TasaApi } from '@/lib/api';
 import { franjaDePortada, type FranjaPortada } from '@/lib/portada';
+import { coleccionEnVivo, completosEnVivo } from '@/lib/tienda-vivo';
 import { useEnVivo } from '@/lib/vivo';
 
 /**
@@ -24,7 +25,12 @@ export default function ColeccionEnVivo({
   tope: number;
   tasa: TasaApi | null;
 }) {
-  const { datos } = useEnVivo<FranjaPortada | null>(inicial, async () => franjaDePortada(await fetchColeccion(), tope));
+  const { datos } = useEnVivo<FranjaPortada | null>(inicial, async () => {
+    // El catálogo completo es para decir «desde» igual que destacados; si falla, la
+    // colección se dibuja igual con lo que trae.
+    const [coleccion, completos] = await Promise.all([coleccionEnVivo(), completosEnVivo().catch(() => [])]);
+    return franjaDePortada(coleccion, tope, completos);
+  });
 
   if (!datos || datos.productos.length === 0) return null;
 

@@ -5,15 +5,23 @@
  * que es otra franja), y la respuesta «no hay colección» de la API vacía lo horneado.
  */
 import { render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ColeccionEnVivo from './ColeccionEnVivo';
 import { franjaDePortada, type ColeccionPortada } from '@/lib/portada';
 import { adapt } from '@/lib/producto';
+import { olvidarTodo } from '@/lib/una-vez';
 
 const fetchColeccion = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', async () => {
   const real = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
-  return { ...real, fetchColeccion };
+  // El catálogo completo también se pide (para el «desde»): acá no importa, va vacío.
+  return { ...real, fetchColeccion, fetchProductosCompletos: async () => [] };
+});
+
+// La colección se pide «una vez» y se recuerda 10 s: sin olvidarla, cada test vería la
+// respuesta del anterior.
+beforeEach(() => {
+  olvidarTodo();
 });
 
 const prod = (id: string) => adapt({ slug: id, name: `Pieza ${id}`, priceUsd: 5, minQty: 1 });

@@ -33,8 +33,9 @@ import Pasos from '../components/Pasos.astro';
 import Faq from '../components/Faq.astro';
 import CtaCotizar from '../components/CtaCotizar.astro';
 import { cargarTienda } from '../lib/tienda-build';
+import { enlaceDeCotizar } from '../lib/telefono';
 import { rutaDeCategoria, rutasDeListados } from '../lib/paginacion';
-import { destacadosDe, franjaDePortada, TOPE_DESTACADOS } from '../lib/portada';
+import { destacadosDe, franjaDePortada, idsDeFranja, TOPE_DESTACADOS } from '../lib/portada';
 import { FRASE_DE_PAGOS, PREGUNTAS, jsonLdDeFaq, jsonLdDeNegocio } from '../lib/negocio';
 
 const { completos, info, listados, raices, banners, coleccion } = await cargarTienda();
@@ -46,8 +47,10 @@ const rutasDeCategoria = rutasDeListados(listados);
 // La colección que el dueño eligió en el panel va HORNEADA (HTML para quien entra sin JS y para
 // el buscador) y `ColeccionEnVivo` la refresca al montar. Sin colección vigente, null: no se
 // dibuja nada bajo el hero. «Destacados» es otra franja, siempre presente, más abajo.
-const franjaInicial = franjaDePortada(coleccion, TOPE_DESTACADOS);
-const destacados = destacadosDe(completos, TOPE_DESTACADOS);
+// La franja usa la versión completa de cada producto (para decir «desde» igual que
+// destacados) y destacados deja afuera lo que la franja ya muestra.
+const franjaInicial = franjaDePortada(coleccion, TOPE_DESTACADOS, completos);
+const destacados = destacadosDe(completos, TOPE_DESTACADOS, idsDeFranja(franjaInicial));
 
 const beneficios = [
   { titulo: 'Hecho a pedido', texto: 'Producimos cuando encargas. Sin stock viejo.' },
@@ -75,13 +78,13 @@ const datosEstructurados = [jsonLdDeNegocio(Astro.site?.href), jsonLdDeFaq(PREGU
   jsonLd={datosEstructurados}
   categorias={raices}
 >
-  <HeroEnVivo slidesIniciales={slidesDelHero} rutasDeCategoria={rutasDeCategoria} arte={{ src: bananoHola.src, width: bananoHola.width, height: bananoHola.height }} client:load />
+  <HeroEnVivo enlaceCotizar={enlaceDeCotizar(info)} slidesIniciales={slidesDelHero} rutasDeCategoria={rutasDeCategoria} arte={{ src: bananoHola.src, width: bananoHola.width, height: bananoHola.height }} client:load />
 
   <ColeccionEnVivo inicial={franjaInicial} tope={TOPE_DESTACADOS} tasa={info.rate} client:load />
 
   <CategoriasEnVivo inicial={raices} modo="raices" titulo="Mira por categoría" verTodo client:load />
 
-  <DestacadosEnVivo inicial={destacados} tope={TOPE_DESTACADOS} tasa={info.rate} fila verTodo client:load />
+  <DestacadosEnVivo inicial={destacados} tope={TOPE_DESTACADOS} tasa={info.rate} fila verTodo sinLosDeLaColeccion client:load />
 
   <FlashSale tasa={info.rate} client:visible />
 
