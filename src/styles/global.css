@@ -656,24 +656,30 @@ html[data-bl-navegando] { scroll-behavior: auto; }
 @layer components {
   .mono { font-family: var(--font-display); }
 
-  .shop-head { padding-block: clamp(40px, 6vw, 72px) clamp(28px, 4vw, 44px); }
+  .shop-head { padding-block: clamp(40px, 3vw, 44px) 28px; }
   .shop-head .lead { margin-top: 14px; }
 
-  /* ---------- Barra del catálogo (2026-11-26; v2 el 2026-11-27) ----------
-     Todo arriba, sin columna lateral (decisión del dueño). Dos filas:
-       1. `.shop-toolbar`: buscador + «ELIGE TU CATEGORÍA» con sus chips. En escritorio
-          van lado a lado (el buscador alineado con la fila de chips, no con el rótulo).
-       2. `.shop-resumen`: «N productos» a la izquierda y el selector «Ordenar y
-          filtrar» a la derecha, en la MISMA fila. Antes el selector era un bloque a
-          ancho completo dentro de la barra y el contador iba en otra fila debajo.
+  /* ---------- Barra del catálogo (2026-11-26; v3 el 2026-12-22) ----------
+     Todo arriba, sin columna lateral (decisión del dueño). `.shop-toolbar` lleva todo:
+       1. buscador, «N productos» y el selector «Ordenar y filtrar», en UNA fila;
+       2. los chips de categoría debajo, a TODO el ancho. Al lado del buscador no entraban
+          y el último caía solo a otro renglón (medido: 1054 px de chips en 1128 de fila).
+     El rótulo «Elige tu categoría» se ve solo cuando la barra se apila (≤900px); en
+     escritorio queda para el lector de pantalla.
      En ≤560px la fila de chips NO salta de línea: se desliza sin barra visible, con el
      mismo tratamiento que `.carrusel-pista` (ver el @media de abajo).
 
      `--alto-filtro` es el alto de chips Y selector, una sola definición: 40 con puntero
      fino y 44 con dedo o ≤560px (el bloque de áreas táctiles del final lo sube). */
   :root { --alto-filtro: 40px; }
-  .shop-toolbar { display: flex; align-items: flex-end; gap: 14px 18px; margin-bottom: 14px; }
-  .shop-buscar { position: relative; flex: 1 1 240px; max-width: 360px; }
+  .shop-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px 18px;
+    margin-bottom: 22px;
+  }
+  .shop-buscar { position: relative; }
   .shop-buscar-icono {
     position: absolute;
     left: 14px;
@@ -682,7 +688,7 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     color: var(--text-dim);
     pointer-events: none;
   }
-  .shop-categorias { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; }
+  .shop-categorias { position: relative; grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   /* El rótulo chico en mayúsculas espaciadas, el de `.pdp-opt-group h4` de la ficha. */
   .shop-rotulo {
     font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -692,12 +698,15 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     color: var(--text-dim);
     font-weight: 500;
   }
+  @media (min-width: 901px) {
+    .shop-rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
   .shop-resumen {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 22px;
+    min-width: 0;
   }
   .result-count { margin: 0; font-size: 13px; white-space: nowrap; }
   /* Los chips de categoría son ENLACES (`aria-current="page"` en el activo): píldoras,
@@ -864,9 +873,9 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   }
 
   @media (max-width: 900px) {
-    /* La barra se apila: buscador a ancho completo y debajo el rótulo con los chips. */
-    .shop-toolbar { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 12px; }
-    .shop-buscar { flex: none; max-width: none; }
+    /* La barra se apila: buscador, el rótulo con los chips y, al final, contador y selector. */
+    .shop-toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+    .shop-resumen { order: 1; }
     .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 900px) {
@@ -897,8 +906,7 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     }
     .chip-row::-webkit-scrollbar { display: none; }
     .chip-row > .chip { scroll-snap-align: start; flex: none; }
-    .shop-toolbar { gap: 10px; margin-bottom: 10px; }
-    .shop-resumen { margin-bottom: 16px; }
+    .shop-toolbar { gap: 10px; margin-bottom: 16px; }
     .shop-grid { grid-template-columns: minmax(0, 1fr); }
     /* ⚠️ Destacados NO baja a una columna: el dueño pidió dos en celular. */
     .shop-grid--destacados { grid-template-columns: repeat(2, minmax(0, 1fr)); }

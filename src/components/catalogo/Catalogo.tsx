@@ -247,6 +247,33 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub }: 
           />
         </div>
 
+        {/* El contador y el selector, en la MISMA barra que el buscador (2026-12-22). Van antes que
+            los chips en el DOM porque así se ven en escritorio: el Tab sigue lo que se lee. En
+            ≤900px la barra se apila y el CSS los baja debajo de los chips. */}
+        <div className="shop-resumen">
+          <p className="result-count mono dim" role="status" aria-live="polite">
+            {total} producto{total === 1 ? '' : 's'}
+          </p>
+          <Select value={estado.vista} onValueChange={cambiarVista}>
+            <SelectTrigger className={DISPARADOR} aria-label="Ordenar y filtrar">
+              <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <SelectValue>{etiquetaDeVista(estado.vista)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent position="popper" align="end" className={LISTA}>
+              {GRUPOS_DE_VISTA.map((g) => (
+                <SelectGroup key={g.rotulo}>
+                  <SelectLabel className={ROTULO_GRUPO}>{g.rotulo}</SelectLabel>
+                  {g.opciones.map((o) => (
+                    <SelectItem key={o.valor} value={o.valor} className={ITEM}>
+                      {o.etiqueta}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="shop-categorias">
           <span className="shop-rotulo" id="rotulo-categorias">
             Elige tu categoría
@@ -266,32 +293,6 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub }: 
             ))}
           </nav>
         </div>
-      </div>
-
-      {/* El contador y el selector en UNA fila (2026-11-27). Antes el selector era un
-          bloque a ancho completo en la barra y el contador, otra fila debajo. */}
-      <div className="shop-resumen">
-        <p className="result-count mono dim" role="status" aria-live="polite">
-          {total} producto{total === 1 ? '' : 's'}
-        </p>
-        <Select value={estado.vista} onValueChange={cambiarVista}>
-          <SelectTrigger className={DISPARADOR} aria-label="Ordenar y filtrar">
-            <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            <SelectValue>{etiquetaDeVista(estado.vista)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent position="popper" align="end" className={LISTA}>
-            {GRUPOS_DE_VISTA.map((g) => (
-              <SelectGroup key={g.rotulo}>
-                <SelectLabel className={ROTULO_GRUPO}>{g.rotulo}</SelectLabel>
-                {g.opciones.map((o) => (
-                  <SelectItem key={o.valor} value={o.valor} className={ITEM}>
-                    {o.etiqueta}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
 
       {sinProductos ? (

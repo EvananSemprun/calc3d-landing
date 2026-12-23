@@ -260,6 +260,18 @@ describe('Catalogo: el selector ordena Y filtra', () => {
     expect(screen.getByRole('navigation', { name: 'Elige tu categoría' })).toBeInTheDocument();
   });
 
+  it('buscador, selector y chips van en la misma barra y en el orden en que se leen', () => {
+    montar();
+    const buscador = screen.getByRole('searchbox', { name: 'Buscar en el catálogo' });
+    const nav = screen.getByRole('navigation', { name: 'Elige tu categoría' });
+    const barra = buscador.closest('.shop-toolbar');
+    expect(barra).toContainElement(selector());
+    expect(barra).toContainElement(nav);
+    expect(barra).toContainElement(screen.getByRole('status'));
+    expect(buscador.compareDocumentPosition(selector())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(selector().compareDocumentPosition(nav)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('la lista tiene los dos grupos con su rótulo, y ninguna opción de más', async () => {
     montar();
     fireEvent.keyDown(selector(), { key: 'Enter' });

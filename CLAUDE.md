@@ -1401,6 +1401,22 @@ con «Nuevo» — `TarjetaIndice` leía `e.nuevo` y el índice no lo llevaba, as
 `undefined`. **Todo test de insignia cubre las dos** (`insignias.spec.tsx`), porque cubrir
 una sola fue exactamente lo que dejó pasar esto.
 
+### Catálogo v3: una sola barra (2026-12-22)
+
+Elegida por el dueño entre dos simulaciones. Reemplaza la distribución de ESCRITORIO de la v2
+(abajo); el teléfono queda igual.
+- **>900px**: `.shop-toolbar` es un grid. Arriba, buscador (hasta 460 px), contador y selector;
+  debajo, los chips a todo el ancho. Al lado del buscador no entraban y el último caía solo.
+- El rótulo «Elige tu categoría» en escritorio **no se ve pero sigue en el DOM**: es el nombre
+  accesible de la fila. No borrarlo. En ≤900px se ve, como lo pidió el dueño.
+- **El orden del DOM es buscador → selector → chips**, el que se lee en escritorio. En ≤900px
+  `.shop-resumen { order: 1 }` baja el contador y el selector, así que ahí el Tab pasa por el
+  selector antes que por los chips.
+- `.shop-head` tiene menos aire arriba y abajo en pantallas anchas (lo comparten las categorías y la colección).
+
+**Medido** (documento, CSS px, 8 chips): el primer producto pasa de **616 a ~500 a 1483×900**, con
+los chips en una fila; a 1024 son dos filas (primer producto a 525). En 375 no cambia nada.
+
 ### Catálogo v2: «Elige tu categoría», filtros en el selector, insignia y móvil compacto (2026-11-27)
 
 Segunda vuelta, pedida por el dueño después de ver el catálogo en su celular. **Decisiones
