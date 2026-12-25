@@ -173,3 +173,26 @@ describe('mismosNombres (2026-11-12)', () => {
     expect(leer(a)[0]).toMatchObject({ qty: 2, mismosNombres: true });
   });
 });
+
+describe('notaObligatoria', () => {
+  const almacen = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    };
+  };
+
+  it('sobrevive a guardar y volver a leer', () => {
+    const a = almacen();
+    agregar({ id: 'i', qty: 1, unit: 15, customNote: 'Y y J', notaObligatoria: true }, a);
+    expect(leer(a)[0].notaObligatoria).toBe(true);
+  });
+
+  it('un renglón opcional no la guarda', () => {
+    const a = almacen();
+    agregar({ id: 'i', qty: 1, unit: 15 }, a);
+    expect(leer(a)[0]).not.toHaveProperty('notaObligatoria');
+  });
+});

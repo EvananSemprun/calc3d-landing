@@ -15,11 +15,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Carrito from './Carrito';
 import { CLAVE_CARRITO } from '@/lib/carrito';
+import { fetchProductos } from '@/lib/api';
+import { adapt } from '@/lib/producto';
 
 vi.mock('@/lib/api', async () => {
   const real = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
   return {
     ...real,
+    fetchProductos: vi.fn().mockResolvedValue([]),
     fetchInfo: vi.fn().mockResolvedValue({
       businessName: 'Banano Lab',
       whatsappPhone: '04146317864',
@@ -205,5 +208,63 @@ describe('nombres para varias unidades en el cajón (2026-11-12)', () => {
     await waitFor(() => expect(screen.getByText(/Pedir por WhatsApp/)).toBeTruthy());
     const href = decodeURIComponent((screen.getByText(/Pedir por WhatsApp/) as HTMLAnchorElement).href);
     expect(href).toContain('(mismos nombres para los 3)');
+  });
+});
+
+/**
+ * El carrito vive en el navegador: un renglón guardado ANTES de que el dueño marcara la
+ * casilla no sabe que ahora es obligatoria. Por eso se pregunta al abrir.
+ */
+describe('personalización obligatoria en el cajón', () => {
+  const INFINITO = { id: 'nuestro-infinito', qty: 1, opts: {}, unit: 15, nombre: 'Nuestro Infinito' };
+  const catalogo = (customRequired: boolean) =>
+    vi.mocked(fetchProductos).mockResolvedValue([
+      adapt({ slug: 'nuestro-infinito', name: 'Nuestro Infinito', priceUsd: 15, minQty: 1, custom: true, customRequired }),
+    ]);
+  const boton = () => screen.queryByRole('link', { name: 'Pedir por WhatsApp' });
+  // Con llaves: devolver el mock haría que vitest lo ejecute como limpieza del test.
+  beforeEach(() => {
+    vi.mocked(fetchProductos).mockReset().mockResolvedValue([]);
+  });
+
+  it('un carrito viejo sin nota se frena si HOY es obligatoria', async () => {
+    catalogo(true);
+    sembrar([INFINITO]);
+    await abrir();
+    expect(await screen.findByText(/Falta la personalización de «Nuestro Infinito»/)).toBeTruthy();
+    expect(boton()).toBeNull();
+  });
+
+  it('mientras pregunta no ofrece el botón: sería una ventana para saltarse la regla', async () => {
+    let llegar: (v: never[]) => void = () => {};
+    vi.mocked(fetchProductos).mockReturnValue(new Promise((r) => (llegar = r)));
+    sembrar([INFINITO]);
+    await abrir();
+    expect(await screen.findByText(/Preparando el enlace/)).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(boton()).toBeNull();
+    llegar([]);
+    await waitFor(() => expect(boton()).toBeTruthy());
+  });
+
+  it('si HOY es opcional, sale aunque el renglón se guardara como obligatorio', async () => {
+    catalogo(false);
+    sembrar([{ ...INFINITO, notaObligatoria: true }]);
+    await abrir();
+    await waitFor(() => expect(boton()).toBeTruthy());
+  });
+
+  it('si el catálogo no contesta vale lo guardado, y un pedido opcional no se traba', async () => {
+    vi.mocked(fetchProductos).mockRejectedValue(new Error('sin red'));
+    sembrar([INFINITO]);
+    await abrir();
+    await waitFor(() => expect(boton()).toBeTruthy());
+  });
+
+  it('con la nota escrita no pregunta nada y sale', async () => {
+    sembrar([{ ...INFINITO, customNote: 'Y y J', notaObligatoria: true }]);
+    await abrir();
+    await waitFor(() => expect(boton()).toBeTruthy());
+    expect(fetchProductos).not.toHaveBeenCalled();
   });
 });

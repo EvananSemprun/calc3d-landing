@@ -227,3 +227,18 @@ describe('hayRecargo', () => {
     expect(hayRecargo({ optionGroups: [grupo([0, 0]), grupo([0, 1.5])] })).toBe(true);
   });
 });
+
+describe('adapt: personalización obligatoria', () => {
+  const base = { slug: 'i', name: 'I', priceUsd: 15, minQty: 1, custom: true };
+
+  it('pasa la casilla y el texto de ayuda', () => {
+    expect(adapt({ ...base, customRequired: true, customHint: 'Ej.: Y y J' })).toMatchObject({
+      customRequired: true,
+      customHint: 'Ej.: Y y J',
+    });
+  });
+
+  it('una API que todavía no los manda deja todo opcional', () => {
+    expect(adapt(base)).toMatchObject({ customRequired: false, customHint: null });
+  });
+});

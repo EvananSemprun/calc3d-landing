@@ -36,6 +36,8 @@ const p = (id: string, name: string, cat = 'navidad'): ProductoVitrina =>
     badge: null,
     nuevo: false,
     custom: false,
+    customRequired: false,
+    customHint: null,
     requiresOptions: false,
     specs: [],
     ship: null,

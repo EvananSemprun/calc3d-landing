@@ -75,6 +75,10 @@ export default function Ficha({ producto: p, info }: Props) {
   const [subiendo, setSubiendo] = useState(false);
   const [agregado, setAgregado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Se intentó agregar con la personalización obligatoria sin escribir. El aviso sale al
+  // intentar y no antes: un cuadro que regaña recién abierto se lee como un error.
+  const [intentoSinNota, setIntentoSinNota] = useState(false);
+  const cuadroNota = useRef<HTMLTextAreaElement>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const grupoFoto = useMemo(() => p.optionGroups.find((g) => g.drivesPhoto), [p.optionGroups]);
@@ -100,6 +104,11 @@ export default function Ficha({ producto: p, info }: Props) {
   const maximoDeNombres = pideNombres ? nombresPedidos(p.optionGroups, elegido) : undefined;
   const problemaNombres =
     maximoDeNombres === undefined ? null : problemaDeNombres(nota, maximoDeNombres);
+
+  // La casilla «Personalización obligatoria» del panel. Si el producto pide NOMBRES manda
+  // esa regla, que ya es obligatoria y además controla cuántos.
+  const exigeNota = p.custom && p.customRequired;
+  const faltaNota = exigeNota && !pideNombres && !nota.trim();
 
   // Pide nombres y más de una unidad: hay que aclarar a cuántas valen. Sin respuesta, o con
   // «No» (que se resuelve pidiendo de a una), el botón de agregar queda apagado.
@@ -153,6 +162,12 @@ export default function Ficha({ producto: p, info }: Props) {
   const agregar = async () => {
     if (subiendo) return;
     setError(null);
+    // Antes de subir la foto: una foto no reemplaza lo escrito.
+    if (faltaNota) {
+      setIntentoSinNota(true);
+      cuadroNota.current?.focus();
+      return;
+    }
     let extra: { customNote?: string; customImageKey?: string; mismosNombres?: boolean } = {};
     try {
       if (foto) {
@@ -187,11 +202,13 @@ export default function Ficha({ producto: p, info }: Props) {
       priceTiers: p.priceTiers,
       minQty: p.minQty,
       ...extra,
+      ...(exigeNota ? { notaObligatoria: true } : {}),
       ...(preguntarMismos && nota.trim() ? { mismosNombres: true } : {}),
     });
 
     // Agregado: se limpia la personalización para el próximo renglón.
     setNota('');
+    setIntentoSinNota(false);
     setMismosNombres(undefined);
     setFoto(null);
     setAgregado(true);
@@ -352,6 +369,14 @@ export default function Ficha({ producto: p, info }: Props) {
             onNota={setNota}
             foto={foto}
             onElegirFoto={setFoto}
+            obligatoria={exigeNota}
+            aviso={
+              intentoSinNota && faltaNota
+                ? 'Escribe la personalización para agregarlo al pedido.'
+                : null
+            }
+            ayuda={p.customHint}
+            cuadroRef={cuadroNota}
             nombres={
               maximoDeNombres !== undefined
                 ? { maximo: maximoDeNombres, problema: problemaNombres }

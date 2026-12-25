@@ -48,6 +48,8 @@ const producto = (extra: Partial<ProductoVitrina> = {}): ProductoVitrina => ({
   badge: null,
   nuevo: false,
   custom: false,
+  customRequired: false,
+  customHint: null,
   requiresOptions: false,
   specs: [],
   ship: '2 días',
@@ -475,5 +477,76 @@ describe('Ficha — nombres con más de una unidad', () => {
     expect((screen.getByLabelText('Cantidad') as HTMLInputElement).value).toBe('1');
     expect(screen.queryByText(/mismos nombres/)).toBeNull();
     expect(agregarBtn().disabled).toBe(false);
+  });
+});
+
+/**
+ * PERSONALIZACIÓN OBLIGATORIA (2026-12-25). «Nuestro Infinito» se agregaba con el cuadro
+ * vacío, o sea sin el dato con el que se fabrica. La casilla la marca el dueño en el panel.
+ */
+describe('Ficha — personalización obligatoria', () => {
+  beforeEach(() => localStorage.clear());
+
+  const AYUDA = 'Ej.: iniciales Y y J, texto 31/01/2026, rojo con blanco';
+  const AVISO = 'Escribe la personalización para agregarlo al pedido.';
+  const infinito = (extra: Partial<ProductoVitrina> = {}) =>
+    producto({
+      id: 'nuestro-infinito',
+      name: 'Nuestro Infinito',
+      priceTiers: [],
+      custom: true,
+      customRequired: true,
+      customHint: AYUDA,
+      ...extra,
+    });
+  const cuadro = () => screen.getByLabelText('Personalización') as HTMLTextAreaElement;
+  const agregarBtn = () => screen.getByRole('button', { name: /Agregar al pedido/ });
+  const guardado = () => JSON.parse(localStorage.getItem('bl_cart_v1') ?? '[]');
+
+  it('el título no dice «(opcional)» y el cuadro muestra la ayuda del producto', () => {
+    render(<Ficha producto={infinito()} info={info} />);
+    expect(document.querySelector('.pdp-custom h4')?.textContent).toBe('Personalización');
+    expect(cuadro().placeholder).toBe(AYUDA);
+    // El aviso no regaña antes de tiempo: sale al intentar.
+    expect(screen.queryByText(AVISO)).toBeNull();
+  });
+
+  it.each(['', '   ', ' \n '])('con el cuadro en %j no agrega, avisa y lleva el foco al cuadro', (texto) => {
+    render(<Ficha producto={infinito()} info={info} />);
+    fireEvent.change(cuadro(), { target: { value: texto } });
+    fireEvent.click(agregarBtn());
+    expect(guardado()).toEqual([]);
+    const aviso = screen.getByRole('alert');
+    expect(aviso.textContent).toBe(AVISO);
+    expect(document.querySelector('.pdp-custom')?.contains(aviso)).toBe(true);
+    expect(cuadro()).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(cuadro());
+  });
+
+  it('al escribir se va el aviso, y ahora sí agrega con la nota', () => {
+    render(<Ficha producto={infinito()} info={info} />);
+    fireEvent.click(agregarBtn());
+    fireEvent.change(cuadro(), { target: { value: ' Y y J ' } });
+    expect(screen.queryByText(AVISO)).toBeNull();
+    fireEvent.click(agregarBtn());
+    expect(guardado()[0]).toMatchObject({ customNote: 'Y y J', notaObligatoria: true });
+    // Tras agregar, el cuadro se limpia: no es un error nuevo.
+    expect(screen.queryByText(AVISO)).toBeNull();
+  });
+
+  it('opcional: dice «(opcional)», conserva el texto de siempre y agrega vacío', () => {
+    render(<Ficha producto={infinito({ customRequired: false, customHint: null })} info={info} />);
+    expect(document.querySelector('.pdp-custom h4')?.textContent).toBe('Personalización (opcional)');
+    expect(cuadro().placeholder).toBe('Cuéntanos qué quieres (nombre, logo, color…).');
+    fireEvent.click(agregarBtn());
+    expect(guardado()).toHaveLength(1);
+    expect(guardado()[0]).not.toHaveProperty('notaObligatoria');
+  });
+
+  it('el árbol con nombres conserva su pantalla aunque se le marque la casilla', () => {
+    render(<Ficha producto={{ ...arbol(), customRequired: true, customHint: AYUDA }} info={info} />);
+    expect(screen.getByLabelText('Escribe los nombres, uno por línea')).toBeTruthy();
+    expect(screen.queryByLabelText('Personalización')).toBeNull();
+    expect((agregarBtn() as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -29,7 +29,7 @@ const producto = (extra: Partial<ProductoVitrina> = {}): ProductoVitrina => ({
   minQty: 1,
   material: 'PLA',
   badge: 'Nuevo',
-  custom: true,
+  custom: true, customRequired: false, customHint: null,
   requiresOptions: true,
   nuevo: false,
   specs: [],

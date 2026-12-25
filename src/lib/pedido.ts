@@ -109,6 +109,14 @@ export function problemasDelPedido(items: ItemCarrito[]): ProblemaPedido[] {
       problemas.push({ renglon, texto: `Corrige la cantidad de «${nom}»: ${motivo}.` });
       return;
     }
+    // La personalización es el dato con el que se fabrica la pieza: sin ella no se manda.
+    if (i.notaObligatoria && !i.customNote?.trim()) {
+      problemas.push({
+        renglon,
+        texto: `Falta la personalización de «${nom}». Quítalo y agrégalo de nuevo desde su página, con el cuadro completo.`,
+      });
+      return;
+    }
     // Nombres para varias unidades sin aclarar a cuántas valen: el pedido del 2026-11-12
     // llegó así y nadie supo si eran 3 árboles o uno. Solo si el producto PIDE nombres.
     if (i.qty > 1 && i.customNote && pideNombresLaSeleccion(i.opts) && i.mismosNombres !== true) {

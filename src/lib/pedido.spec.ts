@@ -204,3 +204,24 @@ describe('mensajeConsulta con los detalles opcionales (2026-12-18)', () => {
     );
   });
 });
+
+describe('personalización obligatoria en el pedido', () => {
+  const infinito = { id: 'nuestro-infinito', qty: 1, opts: {}, unit: 15, nombre: 'Nuestro Infinito', notaObligatoria: true };
+  const info = { businessName: 'Banano Lab', rate: null };
+
+  it.each([undefined, '', '   '])('con la nota en %j no deja mandar el pedido', (customNote) => {
+    const items = [{ ...infinito, customNote }];
+    expect(problemasDelPedido(items)[0].texto).toContain('Falta la personalización de «Nuestro Infinito»');
+    expect(() => mensajePedido({ items, info })).toThrow(/Falta la personalización/);
+  });
+
+  it('con la nota escrita sale, y la lleva en el mensaje', () => {
+    const items = [{ ...infinito, customNote: 'Y y J' }];
+    expect(problemasDelPedido(items)).toEqual([]);
+    expect(mensajePedido({ items, info })).toContain('Y y J');
+  });
+
+  it('un renglón opcional sin nota sigue saliendo', () => {
+    expect(problemasDelPedido([{ ...infinito, notaObligatoria: undefined }])).toEqual([]);
+  });
+});

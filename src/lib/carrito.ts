@@ -39,6 +39,9 @@ export interface ItemCarrito {
    *  un carrito guardado antes del 2026-11-08 no lo tiene (y ahí valía 0). */
   recargo?: number;
   customNote?: string;
+  /** El producto exige la personalización. Es lo que se sabía AL AGREGAR: el cajón lo
+   *  vuelve a preguntar al abrir, y el servidor lo valida por su cuenta. */
+  notaObligatoria?: boolean;
   customImageKey?: string;
   /** Con más de una unidad y nombres: `true` = los MISMOS nombres para todas. Sin esto el
    *  pedido no dice si los nombres son para las N piezas o para una (pedido real del
@@ -64,6 +67,9 @@ export interface EntradaCarrito {
    *  un carrito guardado antes del 2026-11-08 no lo tiene (y ahí valía 0). */
   recargo?: number;
   customNote?: string;
+  /** El producto exige la personalización. Es lo que se sabía AL AGREGAR: el cajón lo
+   *  vuelve a preguntar al abrir, y el servidor lo valida por su cuenta. */
+  notaObligatoria?: boolean;
   customImageKey?: string;
   mismosNombres?: boolean;
   nombre?: string;
@@ -133,6 +139,7 @@ function sanearRenglon(crudo: unknown): ItemCarrito | null {
   };
   if (esFinito(r.recargo) && r.recargo > 0) item.recargo = r.recargo;
   if (typeof r.customNote === 'string' && r.customNote) item.customNote = r.customNote;
+  if (r.notaObligatoria === true) item.notaObligatoria = true;
   if (typeof r.customImageKey === 'string' && r.customImageKey) item.customImageKey = r.customImageKey;
   if (typeof r.mismosNombres === 'boolean') item.mismosNombres = r.mismosNombres;
   if (typeof r.nombre === 'string' && r.nombre) item.nombre = r.nombre;
@@ -193,6 +200,7 @@ export function agregar(
     // Solo si suma: un recargo en 0 es el default y no hace falta guardarlo.
     if (entrada.recargo) nuevo.recargo = entrada.recargo;
     if (entrada.customNote) nuevo.customNote = entrada.customNote;
+    if (entrada.notaObligatoria) nuevo.notaObligatoria = true;
     if (entrada.customImageKey) nuevo.customImageKey = entrada.customImageKey;
     if (entrada.mismosNombres !== undefined) nuevo.mismosNombres = entrada.mismosNombres;
     if (entrada.nombre) nuevo.nombre = entrada.nombre;

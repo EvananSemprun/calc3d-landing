@@ -59,6 +59,10 @@ export interface ProductoApi {
   badge?: string | null;
   nuevo?: boolean;
   custom?: boolean;
+  /** Sin personalización escrita no se puede pedir (la casilla la marca el panel). */
+  customRequired?: boolean;
+  /** Ejemplo para el cuadro de personalización; null = el genérico. */
+  customHint?: string | null;
   requiresOptions?: boolean;
   specs?: EspecificacionApi[];
   leadTimeDays?: number | null;
@@ -98,6 +102,10 @@ export interface ProductoVitrina {
   /** Insignia automatica: la DERIVA el servidor de la fecha de publicacion. */
   nuevo: boolean;
   custom: boolean;
+  /** Sin personalización escrita no se puede pedir (la casilla la marca el panel). */
+  customRequired: boolean;
+  /** Ejemplo para el cuadro de personalización; null = el genérico. */
+  customHint: string | null;
   requiresOptions: boolean;
   specs: EspecificacionApi[];
   /** "5 días"; null si el negocio no cargó el plazo. */
@@ -174,6 +182,8 @@ export function adapt(p: ProductoApi): ProductoVitrina {
     badge: p.badge ?? null,
     nuevo: p.nuevo === true,
     custom: !!p.custom,
+    customRequired: !!p.customRequired,
+    customHint: p.customHint || null,
     requiresOptions: !!p.requiresOptions,
     specs: p.specs ?? [],
     ship: p.leadTimeDays != null ? `${p.leadTimeDays} días` : null,

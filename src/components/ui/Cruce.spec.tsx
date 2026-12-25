@@ -183,6 +183,8 @@ const producto = (extra: Partial<ProductoVitrina> = {}): ProductoVitrina => ({
   material: null,
   badge: null,
   custom: false,
+  customRequired: false,
+  customHint: null,
   requiresOptions: false,
   nuevo: false,
   specs: [],

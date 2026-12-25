@@ -39,7 +39,7 @@ import {
   EVENTO_ABRIR_CARRITO,
   type ItemCarrito,
 } from '@/lib/carrito';
-import { fetchInfo, type InfoApi } from '@/lib/api';
+import { fetchInfo, fetchProductos, type InfoApi } from '@/lib/api';
 import {
   describirOpciones,
   formatoMonto,
@@ -86,7 +86,10 @@ function sincronizarInsignia() {
 
 export default function Carrito() {
   const [abierto, setAbierto] = useState(false);
-  const [items, setItems] = useState<ItemCarrito[]>([]);
+  const [guardados, setItems] = useState<ItemCarrito[]>([]);
+  // Qué productos exigen HOY la personalización (enlace → sí/no), según el catálogo. `null`
+  // = todavía se está preguntando; vacío = no hizo falta o no contestó, y vale lo guardado.
+  const [exigen, setExigen] = useState<Map<string, boolean> | null>(new Map());
   const [info, setInfo] = useState<InfoApi | null>(null);
   // Distingue "la info todavía viaja" de "la info llegó y no trae WhatsApp". Sin esto,
   // el primer render tras abrir el cajón diría que falta el teléfono del negocio.
@@ -144,6 +147,18 @@ export default function Carrito() {
         .catch(() => setInfo(null))
         .finally(() => setInfoListo(true));
     }
+    // ⚠️ El carrito vive en el navegador: un renglón de ayer no sabe que el dueño marcó hoy
+    // «Personalización obligatoria». Se pregunta al abrir, en UNA petición y solo si hay
+    // algún renglón sin nota. Si no contesta no se frena el pedido: sería perder una venta
+    // buena por un corte.
+    if (leer().some((i) => !i.customNote?.trim())) {
+      setExigen(null);
+      fetchProductos()
+        .then((ps) => setExigen(new Map(ps.map((p) => [p.id, p.custom && p.customRequired]))))
+        .catch(() => setExigen(new Map()));
+    } else {
+      setExigen(new Map());
+    }
   };
 
   // ⚠️ Cerrar NO vacía el carrito: ver la regla 1 del encabezado.
@@ -153,6 +168,10 @@ export default function Carrito() {
   // `bajar()`, que desapareció con el selector compartido: ahora `−` se apaga en el
   // mínimo y para sacar algo está «Quitar», que está al lado. Perder un renglón por
   // tocar `−` una vez de más era fácil y no tenía deshacer.
+  const items = guardados.map((i) => ({
+    ...i,
+    notaObligatoria: exigen?.get(i.id) ?? i.notaObligatoria,
+  }));
   const total = totalPedido(items);
   // El nombre ya no se pide: en WhatsApp el cliente llega con el suyo y pedirlo acá era
   // un campo más entre el cliente y la compra.
@@ -160,7 +179,7 @@ export default function Carrito() {
   // cuál corregir, en vez de abrir WhatsApp con un mensaje absurdo.
   const problemas = problemasDelPedido(items);
   const urlWa =
-    info?.whatsappPhone && items.length && !problemas.length
+    info?.whatsappPhone && exigen && items.length && !problemas.length
       ? urlWhatsapp(info.whatsappPhone, mensajePedido({ items, info }))
       : null;
 
@@ -267,7 +286,7 @@ export default function Carrito() {
               <a className="btn-wa" href={urlWa} target="_blank" rel="noopener noreferrer">
                 Pedir por WhatsApp
               </a>
-            ) : infoListo ? (
+            ) : infoListo && exigen ? (
               <p className="dim cart-wa-falta">Falta el WhatsApp del negocio para armar el enlace.</p>
             ) : (
               <p className="dim cart-wa-falta">Preparando el enlace de WhatsApp…</p>

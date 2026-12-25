@@ -1187,6 +1187,14 @@ partir el producto en dos (sin código, pero le cambia el catálogo y las URLs).
   `role="status"` bajo las opciones). Un número que cambia solo es el mismo bug al revés.
 - Las opciones prohibidas **se apagan, no se esconden**: una opción que desaparece deja al
   visitante buscando el tamaño que vio hace un segundo.
+- **Personalización obligatoria por producto (2026-12-25): es OTRA regla.** Llega de la API
+  (`customRequired`, casilla del panel) con su ejemplo (`customHint`). Si el producto pide
+  nombres, manda la regla de los nombres.
+  - El aviso sale **al intentar agregar**, junto al cuadro y con el foco puesto ahí; el
+    botón queda encendido (en los nombres, en cambio, se apaga).
+  - ⚠️ **El cajón la vuelve a preguntar al abrir**, en una petición y solo si hay renglones
+    sin nota: un carrito guardado antes de marcar la casilla no lo sabe. Mientras pregunta
+    no hay botón de WhatsApp; si el catálogo no contesta, vale lo guardado.
 - **El campo de personalización deja de ser «(opcional)»** cuando lo elegido pide nombres:
   pasa a «Escribe los nombres, uno por línea», bloquea el botón de agregar y avisa si se
   escriben más de los que se pagaron (`problemaDeNombres`). Cuántos se pagaron sale de la
