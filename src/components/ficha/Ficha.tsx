@@ -101,6 +101,7 @@ export default function Ficha({ producto: p, info }: Props) {
   );
   const [intentoSinDatos, setIntentoSinDatos] = useState(false);
   const cajaDeCampos = useRef<HTMLDivElement>(null);
+  const preguntaMismos = useRef<HTMLDivElement>(null);
   const camposPedidos = conCampos ? camposQueSePiden(p.customFields, elegido) : [];
   const revision = revisarCampos(camposPedidos, elegido, valores);
   const primeroConError = camposPedidos.findIndex((c) => revision.errores[c.id]);
@@ -140,7 +141,7 @@ export default function Ficha({ producto: p, info }: Props) {
   const faltaNota = exigeNota && !pideNombres && !nota.trim();
 
   // Pide nombres y más de una unidad: hay que aclarar a cuántas valen. Sin respuesta, o con
-  // «No» (que se resuelve pidiendo de a una), el botón de agregar queda apagado.
+  // «No» (que se resuelve pidiendo de a una), no se agrega.
   const preguntarMismos = pideNombres && cantidad > 1;
   const faltaAclararNombres = preguntarMismos && mismosNombres !== true;
 
@@ -195,6 +196,22 @@ export default function Ficha({ producto: p, info }: Props) {
     if (faltaNota) {
       setIntentoSinNota(true);
       cuadroNota.current?.focus();
+      return;
+    }
+    // Sin los nombres la pieza no se puede fabricar. El botón está prendido y lo dice al
+    // tocarlo (2026-12-26): apagado de entrada, obligaba a regañar a quien recién llegaba.
+    if (problemaNombres !== null) {
+      setIntentoSinNota(true);
+      cuadroNota.current?.focus();
+      return;
+    }
+    if (faltaAclararNombres) {
+      setError(
+        mismosNombres === false
+          ? 'Para nombres distintos, deja la cantidad en 1 y agrégalas una por una.'
+          : 'Dinos si los nombres son los mismos para todas las unidades.',
+      );
+      preguntaMismos.current?.querySelector('input')?.focus();
       return;
     }
     if (primeroConError !== -1) {
@@ -291,7 +308,7 @@ export default function Ficha({ producto: p, info }: Props) {
       type="button"
       className="h-11 px-6"
       onClick={agregar}
-      disabled={subiendo || problemaNombres !== null || faltaAclararNombres}
+      disabled={subiendo}
     >
       {subiendo ? 'Subiendo foto…' : agregado ? 'Agregado ✓' : completando ? 'Guardar en el pedido' : 'Agregar al pedido'}
     </Button>
@@ -330,6 +347,9 @@ export default function Ficha({ producto: p, info }: Props) {
     Boolean,
   );
   const tramo = tramoAplicable(cantidad, p.priceTiers);
+  // Con precio por cantidad el unitario se muestra siempre; sin él, con una sola unidad
+  // repetiría el precio grande.
+  const conTramos = p.priceTiers.length > 0;
   const ahorro = tramo ? puntosDeAhorro(p.price, tramo) : null;
 
   return (
@@ -365,13 +385,16 @@ export default function Ficha({ producto: p, info }: Props) {
           ${total.toFixed(2)}
           {/* «BCV» a secas: el signo ya esta en el numero, y «$1.50 $ BCV» se lee mal. */}
           <small> BCV</small>
+          {/* Al lado y no debajo: si apareciera un renglón al pasar a 2, el botón «+» se
+              correría justo cuando lo están tocando. */}
+          {!conTramos && cantidad > 1 && <small> · ${precioUnit.toFixed(2)} c/u</small>}
           {equivalenteTotal && (
             <span className="price-alt">
               ≈ {equivalenteTotal} {info.rate?.currencyCode}
             </span>
           )}
         </div>
-        <p className="pdp-unit dim" {...crucePrecio}>
+        {conTramos && <p className="pdp-unit dim" {...crucePrecio}>
           ${precioUnit.toFixed(2)} c/u
           {equivalente && (
             <span className="price-alt-inline">
@@ -388,7 +411,7 @@ export default function Ficha({ producto: p, info }: Props) {
               Ahorras {ahorro} %
             </Badge>
           )}
-        </p>
+        </p>}
 
         {p.priceTiers.length > 0 && (
           <table className="pdp-tiers">
@@ -482,25 +505,34 @@ export default function Ficha({ producto: p, info }: Props) {
             cuadroRef={cuadroNota}
             nombres={
               maximoDeNombres !== undefined
-                ? { maximo: maximoDeNombres, problema: problemaNombres }
+                ? {
+                    maximo: maximoDeNombres,
+                    problema: intentoSinNota || nota.trim() ? problemaNombres : null,
+                  }
                 : undefined
             }
           />
         )}
 
         {preguntarMismos && (
-          <PreguntaNombres
-            cantidad={cantidad}
-            valor={mismosNombres}
-            onCambiar={setMismosNombres}
-            onDejarEnUno={() => setCantidad(p.minQty || 1)}
-          />
+          <div ref={preguntaMismos}>
+            <PreguntaNombres
+              cantidad={cantidad}
+              valor={mismosNombres}
+              onCambiar={(v) => {
+                setMismosNombres(v);
+                setError(null);
+              }}
+              onDejarEnUno={() => {
+                setCantidad(p.minQty || 1);
+                setError(null);
+              }}
+            />
+          </div>
         )}
 
         <div className="pdp-buy" ref={compra}>
           <Cantidad valor={cantidad} minimo={p.minQty || 1} onCambiar={setCantidad} />
-          {/* Sin los nombres la pieza no se puede fabricar, así que el botón no deja
-              agregarla: el motivo ya está dicho al lado del campo. */}
           {botonDeAgregar}
         </div>
         {error && (

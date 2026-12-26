@@ -81,7 +81,7 @@ export default function TarjetaIndice({ entrada: e, tasa }: { entrada: EntradaIn
               </s>
             )}
           </span>
-          <AccionesProducto id={e.id} nombre={e.name} />
+          <AccionesProducto id={e.id} nombre={e.name} conOpciones={e.conOpciones} />
         </div>
       </div>
     </article>

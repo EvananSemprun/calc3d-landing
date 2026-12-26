@@ -15,8 +15,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { POR_TANDA } from '@/lib/paginacion';
 
 /**
- * La zona que cuenta como «llegó al final»: 800 px por DEBAJO de la pantalla (se pide la
- * tanda antes de que el visitante vea el borde) y TODO lo que está por ENCIMA.
+ * La zona que cuenta como «llegó al final»: 2400 px por DEBAJO de la pantalla (unas tres
+ * pantallas: con 800, bajando rápido se llegaba al borde antes que la tanda) y TODO lo que está por ENCIMA.
  *
  * ⚠️ El margen de arriba no es decorativo. El observador solo avisa cuando la intersección
  * cambia en un cuadro pintado, y un salto (tecla Fin, un deslizamiento rápido en el
@@ -25,7 +25,7 @@ import { POR_TANDA } from '@/lib/paginacion';
  * 26 con el visitante parado en el pie. Como el centinela está SIEMPRE al final de la
  * grilla, que esté por encima de la pantalla quiere decir que ya se pasó el final.
  */
-const ANTICIPO = '100000px 0px 800px 0px';
+const ANTICIPO = '100000px 0px 2400px 0px';
 
 export function useCargaProgresiva(total: number) {
   const [mostrar, setMostrar] = useState(POR_TANDA);

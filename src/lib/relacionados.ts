@@ -5,8 +5,8 @@ import type { ProductoVitrina } from './producto';
 export const TOPE_RELACIONADOS = 3;
 
 /**
- * Los productos que acompañan a una ficha: primero los de SU categoría y, si esa
- * categoría no tiene otros, cualquiera del catálogo. Nunca él mismo.
+ * Los productos que acompañan a una ficha: primero los de SU categoría y, si no
+ * alcanzan para la fila, se completa con los de otras. Nunca él mismo.
  *
  * ⚠️ **Existe como función para que el build y el navegador elijan IGUAL** (2026-11-08).
  * Esta regla vivía escrita a mano dentro del `getStaticPaths` de `producto/[slug].astro`,
@@ -25,5 +25,6 @@ export function relacionadosDe(
 ): ProductoVitrina[] {
   const otros = productos.filter((p) => p.id !== actual.id);
   const deSuCategoria = actual.cat ? otros.filter((p) => p.cat === actual.cat) : [];
-  return (deSuCategoria.length > 0 ? deSuCategoria : otros).slice(0, Math.max(0, tope));
+  const deOtras = otros.filter((p) => !deSuCategoria.includes(p));
+  return [...deSuCategoria, ...deOtras].slice(0, Math.max(0, tope));
 }

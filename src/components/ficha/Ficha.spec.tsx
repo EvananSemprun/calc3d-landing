@@ -135,6 +135,13 @@ describe('Ficha — el total se mueve con la cantidad', () => {
     expect(unitario()).toContain('$1.50 c/u');
   });
 
+  it('sin precio por cantidad, el unitario sale recién con más de una unidad', () => {
+    render(<Ficha producto={producto({ priceTiers: [] })} info={info} />);
+    expect(document.querySelector('.pdp-info')?.textContent).not.toContain('c/u');
+    fireEvent.click(mas());
+    expect(grande()).toContain('$3.00 BCV · $1.50 c/u');
+  });
+
   it('el precio dice «$ BCV», que es la moneda publicada, y no «USD»', () => {
     render(<Ficha producto={producto()} info={info} />);
     expect(document.querySelector('.pdp-price')?.textContent).toContain('BCV');
@@ -410,29 +417,30 @@ describe('Ficha — 7 nombres no entran en 12 cm', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('pide los nombres y no deja agregar sin ellos', () => {
+  it('pide los nombres recién al intentar agregar, y no agrega sin ellos', () => {
     render(<Ficha producto={arbol()} info={info} />);
-    const agregar = screen.getByRole('button', { name: /agregar/i }) as HTMLButtonElement;
-    expect(agregar.disabled).toBe(true);
-    expect(screen.getByLabelText('Escribe los nombres, uno por línea')).toBeTruthy();
+    const cuadro = screen.getByLabelText('Escribe los nombres, uno por línea');
+    expect(document.querySelector('.pdp-custom-error')).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Escribe los nombres, uno por línea'), {
-      target: { value: 'Ana\nLuis' },
-    });
-    expect((screen.getByRole('button', { name: /agregar/i }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
+    fireEvent.click(screen.getByRole('button', { name: /agregar/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribe los nombres, uno por línea.');
+    expect(cuadro).toHaveFocus();
+    expect(leer()).toHaveLength(0);
+
+    fireEvent.change(cuadro, { target: { value: 'Ana\nLuis' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /agregar/i }));
+    expect(leer()).toHaveLength(1);
   });
 
-  it('pasarse de los nombres pagados lo dice y vuelve a bloquear', () => {
+  it('pasarse de los nombres pagados lo dice al escribir y no deja agregar', () => {
     render(<Ficha producto={arbol()} info={info} />);
     fireEvent.change(screen.getByLabelText('Escribe los nombres, uno por línea'), {
       target: { value: 'A\nB\nC\nD\nE\nF\nG' },
     });
     expect(screen.getByText(/Escribiste 7 y elegiste 6/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: /agregar/i }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    fireEvent.click(screen.getByRole('button', { name: /agregar/i }));
+    expect(leer()).toHaveLength(0);
   });
 });
 
@@ -458,10 +466,14 @@ describe('Ficha — nombres con más de una unidad', () => {
   it('con 3 unidades pregunta, y sin respuesta no deja agregar aunque haya nombres', () => {
     render(<Ficha producto={arbol()} info={info} />);
     fireEvent.change(screen.getByLabelText(NOMBRES), { target: { value: 'Benedetto' } });
-    expect(agregarBtn().disabled).toBe(false);
     subirA3();
     expect(screen.getByText('¿Los mismos nombres para las 3 unidades?')).toBeTruthy();
-    expect(agregarBtn().disabled).toBe(true);
+    fireEvent.click(agregarBtn());
+    expect(leer()).toHaveLength(0);
+    expect(screen.getByRole('alert')).toHaveTextContent('Dinos si los nombres son los mismos');
+    expect(screen.getByLabelText('Sí')).toHaveFocus();
+    fireEvent.click(screen.getByLabelText('Sí'));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('«Sí» deja agregar y el renglón guarda que son los mismos para todas', () => {
@@ -469,7 +481,6 @@ describe('Ficha — nombres con más de una unidad', () => {
     fireEvent.change(screen.getByLabelText(NOMBRES), { target: { value: 'Benedetto' } });
     subirA3();
     fireEvent.click(screen.getByLabelText('Sí'));
-    expect(agregarBtn().disabled).toBe(false);
     fireEvent.click(agregarBtn());
     const guardado = JSON.parse(localStorage.getItem('bl_cart_v1') ?? '[]');
     expect(guardado[0].qty).toBe(3);
@@ -482,11 +493,13 @@ describe('Ficha — nombres con más de una unidad', () => {
     subirA3();
     fireEvent.click(screen.getByLabelText('No'));
     expect(screen.getByText(/agrégalas una por una/)).toBeTruthy();
-    expect(agregarBtn().disabled).toBe(true);
+    fireEvent.click(agregarBtn());
+    expect(leer()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Dejar en 1' }));
     expect((screen.getByLabelText('Cantidad') as HTMLInputElement).value).toBe('1');
     expect(screen.queryByText(/mismos nombres/)).toBeNull();
-    expect(agregarBtn().disabled).toBe(false);
+    fireEvent.click(agregarBtn());
+    expect(leer()).toHaveLength(1);
   });
 });
 
@@ -557,7 +570,8 @@ describe('Ficha — personalización obligatoria', () => {
     render(<Ficha producto={{ ...arbol(), customRequired: true, customHint: AYUDA }} info={info} />);
     expect(screen.getByLabelText('Escribe los nombres, uno por línea')).toBeTruthy();
     expect(screen.queryByLabelText('Personalización')).toBeNull();
-    expect((agregarBtn() as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(agregarBtn());
+    expect(guardado()).toHaveLength(0);
   });
 });
 

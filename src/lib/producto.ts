@@ -211,6 +211,11 @@ export function adapt(p: ProductoApi): ProductoVitrina {
  * `producto/<slug>/index.html`), la que declara la canónica y la del sitemap. Sin la barra,
  * cada clic pasa por una redirección. Todo enlace a una ficha debe salir de aquí.
  */
+/** ¿Hay algo que elegir o escribir antes de pedirlo? Decide el texto del botón de la tarjeta. */
+export function tieneOpciones(p: Pick<ProductoVitrina, 'requiresOptions' | 'optionGroups' | 'custom'>): boolean {
+  return p.requiresOptions || p.custom || p.optionGroups.length > 0;
+}
+
 export function rutaFicha(slug: string): string {
   return `/producto/${encodeURIComponent(slug)}/`;
 }

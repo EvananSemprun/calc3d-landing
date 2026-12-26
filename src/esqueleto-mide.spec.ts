@@ -68,7 +68,6 @@ const COPIADAS_DE_TEXTO = [
   { barra: '.esq-titulo', imita: '.h2', interlinea: 'h1' },
   { barra: '.esq-hechos', imita: '.pdp-facts', interlinea: 'body' },
   { barra: '.esq-precio', imita: '.pdp-price', interlinea: '.pdp-price' },
-  { barra: '.esq-unidad', imita: '.pdp-unit', interlinea: 'body' },
   { barra: '.esq-renglon', imita: '.pdp-lead', interlinea: 'body' },
 ] as const;
 
@@ -203,7 +202,7 @@ describe('el esqueleto de la ficha reserva el espacio de la ficha', () => {
     ).toBe(aplanar(`calc(var(--spacing) * ${n})`));
   });
 
-  it.each(['.esq-titulo', '.esq-hechos', '.esq-precio', '.esq-unidad'])(
+  it.each(['.esq-titulo', '.esq-hechos', '.esq-precio'])(
     '`%s` no se centra: la ficha va a la izquierda también en el teléfono (2026-12-26)',
     (barra) => {
       // Si la barra se centra y el texto no, al llegar la ficha salta. Se lee el CSS porque

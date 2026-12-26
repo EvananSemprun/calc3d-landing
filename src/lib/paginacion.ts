@@ -1,7 +1,7 @@
 // Listados e índice de categoría. Puro (sin DOM ni React) para poder probarlo en node.
 import type { Categoria } from './catalogo';
 import type { TramoPrecio } from './precio';
-import { hayRecargo, type FotoApi, type ProductoVitrina } from './producto';
+import { hayRecargo, tieneOpciones, type FotoApi, type ProductoVitrina } from './producto';
 
 /** Una categoría tal como la lista la portada (y los chips del catálogo). */
 export interface EntradaCategoria {
@@ -39,6 +39,8 @@ export interface EntradaIndice {
   priceTiers: TramoPrecio[];
   minQty: number;
   requiresOptions: boolean;
+  /** Hay algo que elegir o escribir (`tieneOpciones`): el texto del botón. */
+  conOpciones: boolean;
   /** Insignia de la esquina ("Nuevo"…). Sin ella, ordenar por precio le quitaría la
    *  insignia a la tarjeta. Es también lo que ordena «Destacados» (`destacadosDe`). */
   badge: string | null;
@@ -65,6 +67,7 @@ export function indiceDeCategoria(productos: readonly ProductoVitrina[]): Entrad
     priceTiers: p.priceTiers,
     minQty: p.minQty,
     requiresOptions: p.requiresOptions,
+    conOpciones: tieneOpciones(p),
     badge: p.badge ?? null,
     nuevo: p.nuevo,
     compareAt: p.compareAt ?? null,

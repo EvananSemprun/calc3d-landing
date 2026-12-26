@@ -31,6 +31,11 @@ describe('relacionadosDe', () => {
     expect(r.map((x) => x.id)).not.toContain('llavero');
   });
 
+  it('con pocos en su categoría, completa la fila con los de otras', () => {
+    const corto = [p('taza', 'tazas'), p('vaso', 'tazas'), ...catalogo];
+    expect(relacionadosDe(corto, p('taza', 'tazas')).map((x) => x.id)).toEqual(['vaso', 'arbol', 'bola']);
+  });
+
   it('sin categoría también ofrece, y tampoco se ofrece a sí mismo', () => {
     const r = relacionadosDe([...catalogo, p('suelto', '')], p('suelto', ''));
     expect(r).toHaveLength(3);

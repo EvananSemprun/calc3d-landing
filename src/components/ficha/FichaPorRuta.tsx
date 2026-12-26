@@ -33,6 +33,7 @@ function slugDeLaUrl(): string {
  * ficha arranca vacía y `FichaEnVivo` le pregunta a la API: ella decide entre «no existe»
  * y mostrarlo.
  */
+// Sin <main> propio: el de la página lo pone `Base.astro`.
 export default function FichaPorRuta() {
   const [estado, setEstado] = useState<Estado>({ fase: 'cargando' });
 
@@ -52,21 +53,21 @@ export default function FichaPorRuta() {
 
   if (estado.fase === 'cargando') {
     return (
-      <main className="container">
+      <div className="container">
         <EsqueletoFicha />
-      </main>
+      </div>
     );
   }
   if (estado.fase === 'error') {
     return (
-      <main className="container">
+      <div className="container">
         <div className="pdp-aviso">
           <p className="lead">No pudimos cargar este producto.</p>
           <button type="button" className={buttonVariants({ size: 'lg' })} onClick={() => location.reload()}>
             Reintentar
           </button>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -75,9 +76,9 @@ export default function FichaPorRuta() {
   const p = lista.find((x) => x.id === slug) ?? null;
   if (!p) {
     return (
-      <main className="container">
+      <div className="container">
         <FichaEnVivo inicial={null} slug={slug} info={info} />
-      </main>
+      </div>
     );
   }
 
@@ -96,10 +97,10 @@ export default function FichaPorRuta() {
           <span className="dim">{p.name}</span>
         </nav>
       </div>
-      <main className="container">
+      <div className="container">
         <BannerCategoriaEnVivo inicial={null} slug={p.cat} />
         <FichaEnVivo inicial={p} slug={p.id} info={info} />
-      </main>
+      </div>
       <RelacionadosEnVivo inicial={relacionadosDe(lista, p)} actual={{ id: p.id, cat: p.cat }} tasa={info.rate} />
     </>
   );

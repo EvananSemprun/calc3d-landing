@@ -21,14 +21,16 @@ import { rutaFicha } from '@/lib/producto';
 interface Props {
   id: string;
   nombre: string;
+  /** Hay algo que elegir o escribir (`tieneOpciones`). */
+  conOpciones: boolean;
 }
 
-export default function AccionesProducto({ id, nombre }: Props) {
+export default function AccionesProducto({ id, nombre, conOpciones }: Props) {
   return (
     <div className="product-actions">
       <Button asChild className="h-10 px-4">
         <a href={rutaFicha(id)} aria-label={`Ver ${nombre}`}>
-          Elegir opciones
+          {conOpciones ? 'Elegir opciones' : 'Ver producto'}
         </a>
       </Button>
     </div>

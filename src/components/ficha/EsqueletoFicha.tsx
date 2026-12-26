@@ -36,7 +36,6 @@ export default function EsqueletoFicha() {
         <div className="esqueleto-barra esq-titulo" />
         <div className="esqueleto-barra esq-hechos" />
         <div className="esqueleto-barra esq-precio" />
-        <div className="esqueleto-barra esq-unidad" />
 
         {/* La descripción: tres renglones, porque el largo real no se puede saber antes de
             que llegue. Van dentro de su propio contenedor para que entre ellos quede la

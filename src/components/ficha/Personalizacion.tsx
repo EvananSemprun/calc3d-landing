@@ -113,9 +113,12 @@ export default function Personalizacion({
             value={nota}
             onChange={(e) => onNota(e.target.value)}
           />
-          {/* El problema se dice SIEMPRE que exista, no solo al intentar agregar: enterarse de
-              que sobra un nombre recién al apretar el botón es llegar tarde. */}
-          {nombres?.problema && <p className="pdp-custom-error">{nombres.problema}</p>}
+          {/* Que FALTEN sale al intentar agregar; que SOBREN, apenas pasa (lo decide la ficha). */}
+          {nombres?.problema && (
+            <p className="pdp-custom-error" role="alert">
+              {nombres.problema}
+            </p>
+          )}
           {aviso && (
             <p id="pdp-nota-aviso" className="pdp-custom-error" role="alert">
               {aviso}

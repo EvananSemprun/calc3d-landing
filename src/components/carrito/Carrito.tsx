@@ -235,7 +235,7 @@ export default function Carrito() {
         <div className="cart-items">
           {items.length === 0 ? (
             <div className="cart-empty">
-              <p className="dim">Todavía no agregaste nada a tu pedido.</p>
+              <p className="dim">Todavía no has agregado nada a tu pedido.</p>
               {/* Un carrito vacío sin salida es un callejón: el visitante cierra el
                   cajón y se queda donde estaba. */}
               <a className="cart-seguir" href="/tienda/">
@@ -290,7 +290,10 @@ export default function Carrito() {
                         así que con 10 unidades no había forma de ver cuánto pesaba. */}
                     <div className="cart-row-price">
                       <strong>${formatoMonto(totalRenglon(unitario, i.qty))}</strong>
-                      <span className="dim cart-row-unit"> · ${formatoMonto(unitario)} c/u</span>
+                      {/* Con una sola unidad repetiría el mismo número. */}
+                      {(i.qty > 1 || tramoCompartido) && (
+                        <span className="dim cart-row-unit"> · ${formatoMonto(unitario)} c/u</span>
+                      )}
                     </div>
                     {tramoCompartido && (
                       <div className="dim cart-row-opts">Precio por {delProducto} unidades en total</div>

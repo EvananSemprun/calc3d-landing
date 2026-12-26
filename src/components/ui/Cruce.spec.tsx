@@ -205,7 +205,7 @@ const entrada = (extra: Partial<EntradaIndice> = {}): EntradaIndice => ({
   image: null,
   priceTiers: [],
   minQty: 1,
-  requiresOptions: false,
+  requiresOptions: false, conOpciones: false,
   badge: null,
   nuevo: false,
   desde: false,

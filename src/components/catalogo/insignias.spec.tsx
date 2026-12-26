@@ -116,7 +116,7 @@ describe('la tarjeta del índice dibuja las mismas insignias que la del paginado
     image: null,
     priceTiers: [],
     minQty: 1,
-    requiresOptions: false,
+    requiresOptions: false, conOpciones: false,
     badge: null,
     nuevo: false,
     desde: false,
@@ -162,7 +162,7 @@ describe('las insignias de atributo salen igual en las dos tarjetas', () => {
         render(
           <TarjetaIndice
             entrada={{
-              id: 'arbol', name: 'Árbol', price: 8, image: null, priceTiers, minQty: 1, requiresOptions: false,
+              id: 'arbol', name: 'Árbol', price: 8, image: null, priceTiers, minQty: 1, requiresOptions: false, conOpciones: false,
               badge: null, nuevo: false, desde: false, compareAt: null, custom,
             }}
             tasa={null}

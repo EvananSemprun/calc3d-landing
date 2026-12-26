@@ -45,31 +45,41 @@ const producto = (extra: Partial<ProductoVitrina> = {}): ProductoVitrina => ({
 
 describe('AccionesProducto — el pie de la tarjeta', () => {
   it('dibuja UN solo enlace, a la ficha del producto', () => {
-    render(<AccionesProducto id="arbol-de-navidad-con-nombres" nombre="Árbol de Navidad" />);
+    render(<AccionesProducto id="arbol-de-navidad-con-nombres" nombre="Árbol de Navidad" conOpciones />);
     const enlaces = screen.getAllByRole('link');
     expect(enlaces).toHaveLength(1);
     expect(enlaces[0]).toHaveAttribute('href', '/producto/arbol-de-navidad-con-nombres/');
   });
 
   it('no deja ningún botón que agregue al pedido', () => {
-    render(<AccionesProducto id="llavero" nombre="Llavero" />);
+    render(<AccionesProducto id="llavero" nombre="Llavero" conOpciones />);
     expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('el texto dice que se va a elegir, no que se agrega', () => {
-    render(<AccionesProducto id="llavero" nombre="Llavero" />);
+    render(<AccionesProducto id="llavero" nombre="Llavero" conOpciones />);
     // Un "+ Agregar" prometería sumar al pedido sin salir de la página, y esto navega.
     expect(screen.getByRole('link')).toHaveTextContent('Elegir opciones');
     expect(screen.queryByText(/agregar/i)).toBeNull();
   });
 
   it('el nombre accesible nombra al producto, no solo la acción', () => {
-    render(<AccionesProducto id="llavero" nombre="Llavero con QR" />);
+    render(<AccionesProducto id="llavero" nombre="Llavero con QR" conOpciones />);
     expect(screen.getByRole('link', { name: 'Ver Llavero con QR' })).toBeInTheDocument();
   });
 });
 
 describe('TarjetaProducto — el cableado', () => {
+  it.each([
+    ['sin nada que elegir', {}, 'Ver producto'],
+    ['personalizable', { custom: true }, 'Elegir opciones'],
+    ['con opciones', { optionGroups: [{ name: 'Color', required: false, options: [{ value: 'Rojo' }] }] }, 'Elegir opciones'],
+  ] as const)('%s: %s', (_, extra, texto) => {
+    const p = { ...producto(), requiresOptions: false, custom: false, optionGroups: [], ...extra } as ReturnType<typeof producto>;
+    render(<TarjetaProducto producto={p} tasa={null} />);
+    expect(document.querySelector('.product-actions')).toHaveTextContent(texto);
+  });
+
   it('la tarjeta dibuja la acción, apuntando a la ficha de SU producto', () => {
     render(<TarjetaProducto producto={producto()} tasa={null} />);
     const pie = document.querySelector('.product-actions') as HTMLElement;

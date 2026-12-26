@@ -10,7 +10,7 @@ import Cruce, { useCruce } from '@/components/ui/Cruce';
 import Foto from '@/components/ui/Foto';
 import { TAMANOS } from '@/lib/foto-url';
 import { equivalenteEnMoneda } from '@/lib/precio';
-import { hayRecargo, lineaDeTarjeta, rutaFicha, textoDeEntrega, textoDeMinimo, type ProductoVitrina } from '@/lib/producto';
+import { hayRecargo, lineaDeTarjeta, rutaFicha, tieneOpciones, textoDeEntrega, textoDeMinimo, type ProductoVitrina } from '@/lib/producto';
 import type { TasaApi } from '@/lib/api';
 import AccionesProducto from './AccionesProducto';
 import InsigniasAtributo from './InsigniasAtributo';
@@ -135,7 +135,7 @@ export default function TarjetaProducto({
             )}
           </span>
 
-          <AccionesProducto id={p.id} nombre={p.name} />
+          <AccionesProducto id={p.id} nombre={p.name} conOpciones={tieneOpciones(p)} />
         </div>
       </div>
     </article>

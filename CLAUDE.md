@@ -1302,7 +1302,9 @@ código muerto por descuido: volver atrás es un import.
    trae teléfono» son dos cosas distintas, y antes no se notaba porque el botón aparecía
    recién después de enviar.
 5. La **pieza a medida** conserva **un** campo, el de qué necesita: sin él no hay mensaje
-   que mandar. El botón queda **apagado y a la vista** con el motivo al lado.
+   que mandar. Desde el 2026-12-26 el botón está
+   **prendido**: al tocarlo no agrega, dice qué falta y lleva el foco ahí. Que SOBREN nombres se
+   avisa apenas pasa.
 
 ⚠️ **Y una advertencia sobre los tests:** `Carrito.spec.tsx` **nunca cubrió el checkout**,
 así que al borrar el formulario entero los 416 tests quedaron **verdes**. Los casos del
@@ -1715,6 +1717,12 @@ otro buscador: un cambio en `lib/indice-busqueda.ts` vale para los dos). Usa `us
 el mismo control del carrito, que enfoca lo primero del panel: por eso el campo va antes que
 la X. Sin resultados, `Buscador` ofrece pedir la pieza por WhatsApp con lo que se escribió.
 
+### Nada se esconde para animarse (2026-12-26)
+
+`@keyframes entrada` solo DESPLAZA. Arrancaba en `opacity: 0` con hasta 450 ms de retardo y, al
+bajar rápido por el catálogo, cada tanda nueva era media pantalla vacía. Se animan las primeras
+8 tarjetas; las que llegan al bajar aparecen quietas, y la tanda se pide 2400 px antes.
+
 ## Marca (fuente de verdad del CSS en `src/styles`)
 Navy + amarillo, Poppins, oscuro siempre (`<html class="dark">`). Paleta en
 `src/lib/tokens.css` (`--ink-900 #000814`, `--ink-700 #001D3D`, `--ink-600 #003566`,
@@ -1940,7 +1948,8 @@ Día largo. Lo que hay que saber si venís de una versión anterior de este arch
 - **Las insignias son OPACAS.** Las dos de color eran translúcidas y sobre una foto clara
   caían a 1,27 de contraste (el mínimo AA es 4,5). Viven en `catalogo/insignias.ts`,
   una sola definición para las dos tarjetas y la ficha.
-- **Un solo botón por tarjeta** («Elegir opciones»), que lleva a la ficha. Antes eran dos
+- **Un solo botón por tarjeta** («Elegir opciones», o «Ver producto» si no hay nada que elegir:
+  `tieneOpciones`), que lleva a la ficha. Antes eran dos
   y con un producto que exige opciones los dos iban al mismo lado.
 - **La tarjeta dice «desde»** cuando alguna opción suma. Los tramos por cantidad NO lo
   disparan: esos bajan el precio.

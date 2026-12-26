@@ -18,7 +18,7 @@ describe('índice de categoría', () => {
   it('trae lo que los controles y el carrito necesitan, y nada más', () => {
     const [e] = indiceDeCategoria([completo]);
     expect(Object.keys(e).sort()).toEqual([
-      'badge', 'compareAt', 'custom', 'desde', 'id', 'image', 'minQty', 'name', 'nuevo', 'price',
+      'badge', 'compareAt', 'conOpciones', 'custom', 'desde', 'id', 'image', 'minQty', 'name', 'nuevo', 'price',
       'priceTiers', 'requiresOptions',
     ]);
     // `colors` se sacó con el filtro de color (2026-11-26): su único lector.
@@ -27,7 +27,7 @@ describe('índice de categoría', () => {
     }
     expect(e).toEqual({
       id: 'copa', name: 'copa', price: 24, image: completo.image,
-      priceTiers: [], minQty: 1, requiresOptions: false, badge: null, nuevo: false,
+      priceTiers: [], minQty: 1, requiresOptions: false, conOpciones: false, badge: null, nuevo: false,
       compareAt: null, desde: false, custom: false,
     });
   });

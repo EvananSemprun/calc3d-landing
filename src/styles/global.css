@@ -1376,7 +1376,6 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   .esq-hechos { height: calc(13px * 1.55); width: 46%; }
   /* `.pdp-price` tiene `line-height: 1`, así que su alto ES el tamaño de letra. */
   .esq-precio { height: clamp(30px, 4vw, 40px); width: 34%; }
-  .esq-unidad { height: calc(14px * 1.55); width: 26%; }
 
   /* Los renglones de la descripción llevan su propia interlínea en vez del hueco de 16 px
      de `.pdp-info`: cada uno ocupa EXACTAMENTE una línea de `.pdp-lead` y pinta solo su
@@ -1668,13 +1667,14 @@ html[data-bl-navegando] { scroll-behavior: auto; }
 }
 
 /* ---------- Entrada de la página (un solo momento, en CSS puro) ----------
-   Corre al cargar, sin JS y sin observador: arranca en opacity 0 pero SIEMPRE termina
-   visible, así que con el JavaScript apagado la página se ve entera. `backwards` (no
+   Corre al cargar, sin JS y sin observador: solo DESPLAZA, nunca esconde. Hasta el
+   2026-12-26 arrancaba en opacity 0 y, bajando rápido, cada tanda nueva dejaba medio
+   segundo de pantalla vacía. `backwards` (no
    `both`): al terminar se descartan los estilos de la animación, sin dejar un transform
    ni un contexto de apilamiento colgando sobre el desplegable del buscador.
-   Escalonado: 0 / 60 / 120 / 180 ms el encabezado; la primera grilla arranca a 240 ms. */
+   Escalonado: 0 / 60 / 120 / 180 ms el encabezado y de a 30 ms la primera grilla. */
 @keyframes entrada {
-  from { opacity: 0; transform: translateY(12px); }
+  from { transform: translateY(12px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -1698,23 +1698,22 @@ html[data-bl-navegando] { scroll-behavior: auto; }
      la entrada; si no debe entrar, hay que excluirlo a propósito. */
   .shop-head .container > *,
   /* Primera grilla (solo la estática: no se repite al filtrar ni en «Destacados»). */
-  .entrada-grid > * {
+  .entrada-grid > :nth-child(-n+8) {
     animation: entrada var(--dur-lenta) var(--ease) backwards;
   }
   .shop-head .container > :nth-child(2) { animation-delay: 60ms; }
   .shop-head .container > :nth-child(3) { animation-delay: 120ms; }
   .shop-head .container > :nth-child(n+4) { animation-delay: 180ms; }
 
-  /* Tarjetas: escalonan las primeras 8; el resto comparte el retardo de la octava
-     (24 tarjetas con retardo propio harían llegar la última casi un segundo tarde). */
-  .entrada-grid > * { animation-delay: 240ms; }
-  .entrada-grid > :nth-child(2) { animation-delay: 270ms; }
-  .entrada-grid > :nth-child(3) { animation-delay: 300ms; }
-  .entrada-grid > :nth-child(4) { animation-delay: 330ms; }
-  .entrada-grid > :nth-child(5) { animation-delay: 360ms; }
-  .entrada-grid > :nth-child(6) { animation-delay: 390ms; }
-  .entrada-grid > :nth-child(7) { animation-delay: 420ms; }
-  .entrada-grid > :nth-child(n+8) { animation-delay: 450ms; }
+  /* Escalonan las primeras 8; las demás no se mueven (son las que llegan al bajar). */
+  .entrada-grid > :nth-child(1) { animation-delay: 0ms; }
+  .entrada-grid > :nth-child(2) { animation-delay: 30ms; }
+  .entrada-grid > :nth-child(3) { animation-delay: 60ms; }
+  .entrada-grid > :nth-child(4) { animation-delay: 90ms; }
+  .entrada-grid > :nth-child(5) { animation-delay: 120ms; }
+  .entrada-grid > :nth-child(6) { animation-delay: 150ms; }
+  .entrada-grid > :nth-child(7) { animation-delay: 180ms; }
+  .entrada-grid > :nth-child(8) { animation-delay: 210ms; }
 }
 
 /* `entrada` corre SOLO en una carga completa, nunca en una navegación de cliente.
@@ -2143,3 +2142,9 @@ main:has(.hero-home) > :nth-child(even of :is(section, astro-island:has(> sectio
 }
 /* No había hueco: ver `lib/hueco-libre.ts`. Con el foco puesto se queda. */
 .wa-flotante[data-sin-hueco]:not(:focus-visible) { opacity: 0; visibility: hidden; }
+
+/* ── La foto acompaña mientras se baja por las opciones (solo con dos columnas) ──
+   El tope se corre hacia arriba en pantallas bajas para que no queden cortadas las miniaturas. */
+@media (min-width: 901px) {
+  .pdp-gallery { position: sticky; top: min(96px, calc(100dvh - 700px)); }
+}
