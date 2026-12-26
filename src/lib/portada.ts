@@ -97,6 +97,73 @@ export function idsDeFranja(franja: FranjaPortada | null): ReadonlySet<string> {
   return new Set((franja?.productos ?? []).map((p) => p.id));
 }
 
+/** Cuántos de una misma categoría entran en los destacados de la portada. */
+const TOPE_POR_CATEGORIA = 2;
+
+/** La categoría de la que trata la colección de arriba, o null si mezcla varias. */
+export function categoriaDeColeccion(coleccion: ColeccionPortada | null): string | null {
+  if (!coleccion) return null;
+  if (coleccion.verTodo.tipo === 'CATEGORIA') return coleccion.verTodo.valor;
+  const cats = new Set(coleccion.productos.map((p) => p.cat));
+  return cats.size === 1 ? ([...cats][0] ?? null) : null;
+}
+
+/** Los primeros de cada categoría, hasta `porCategoria`. Los que no tienen no se cuentan. */
+function repartir(productos: readonly ProductoVitrina[], porCategoria: number): ProductoVitrina[] {
+  const cuantos = new Map<string, number>();
+  return productos.filter((p) => {
+    if (!p.cat) return true;
+    const n = (cuantos.get(p.cat) ?? 0) + 1;
+    cuantos.set(p.cat, n);
+    return n <= porCategoria;
+  });
+}
+
+const sinCategoria = (productos: readonly ProductoVitrina[], cat: string | null) =>
+  cat ? productos.filter((p) => p.cat !== cat) : [...productos];
+
+/**
+ * Los destacados de la PORTADA: el orden de `destacadosDe`, sin la categoría de la colección
+ * que ya sale arriba y con dos por categoría como máximo.
+ * ⚠️ Aparte de `destacadosDe` a propósito: esa es también el orden del catálogo, que tiene
+ * que mostrar todo.
+ */
+export function variadosDe(
+  productos: readonly ProductoVitrina[],
+  tope: number,
+  coleccion: ColeccionPortada | null,
+): ProductoVitrina[] {
+  const orden = destacadosDe(
+    sinCategoria(productos, categoriaDeColeccion(coleccion)),
+    productos.length,
+    idsDeFranja(franjaDePortada(coleccion, tope)),
+  );
+  return repartir(orden, TOPE_POR_CATEGORIA).slice(0, tope);
+}
+
+/** El enlace de la colección del panel que elige los productos junto a la mascota. */
+export const COLECCION_DE_PORTADA = 'portada';
+const TOPE_EN_PORTADA = 3;
+
+/**
+ * Los productos que acompañan a la mascota: los de la colección `portada`, en el orden que
+ * les dio el dueño. Sin esa colección, uno por categoría y ninguno de la de temporada.
+ */
+export function productosDePortada(
+  colecciones: readonly ColeccionPortada[],
+  productos: readonly ProductoVitrina[],
+  vigente: ColeccionPortada | null,
+): ProductoVitrina[] {
+  const elegidos = colecciones.find((c) => c.slug === COLECCION_DE_PORTADA)?.productos ?? [];
+  const candidatos = elegidos.length
+    ? elegidos
+    : repartir(
+        destacadosDe(sinCategoria(productos, categoriaDeColeccion(vigente)), productos.length),
+        1,
+      );
+  return candidatos.filter((p) => p.image).slice(0, TOPE_EN_PORTADA);
+}
+
 /** Adónde lleva un «Ver todo» por SLUG. NONE no lleva a ningún lado. */
 function rutaDeVerTodo(tipo: ColeccionPortada['verTodo']['tipo'], valor: string): string | null {
   if (tipo === 'CATEGORIA') return `/tienda/${encodeURIComponent(valor)}/`;

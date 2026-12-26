@@ -2,7 +2,11 @@ import Foto from '@/components/ui/Foto';
 import { TAMANOS } from '@/lib/foto-url';
 import { fetchCategorias, fetchProductosCompletos } from '@/lib/api';
 import { raicesConProductos, rutaDeCategoria } from '@/lib/paginacion';
+import { buttonVariants } from '@/components/ui/button';
 import { useEnVivo } from '@/lib/vivo';
+
+/** Cuántas se ven en la portada; el resto, detrás del botón. */
+const TOPE = 6;
 
 interface Entrada {
   slug: string;
@@ -40,11 +44,12 @@ export default function CategoriasEnVivo({
   });
 
   if (datos.length === 0) return null;
+  const hayMas = datos.length > TOPE;
 
   return (
     <section className="section" aria-labelledby="categorias-titulo">
       <div className="container">
-        {verTodo ? (
+        {verTodo && !hayMas ? (
           <div className="eyebrow-row mb-6">
             <h2 className="h2" id="categorias-titulo">
               {titulo}
@@ -58,15 +63,15 @@ export default function CategoriasEnVivo({
             {titulo}
           </h2>
         )}
-        <ul className="grid shop-grid entrada-grid list-none p-0 m-0">
-          {datos.map((c) => (
+        <ul className="grid cat-grid entrada-grid list-none p-0 m-0">
+          {datos.slice(0, TOPE).map((c) => (
             <li key={c.slug}>
               <a className="card cat-card block hover:border-primary" href={rutaDeCategoria(c.slug)}>
                 {/* La foto sale del catálogo, no de la categoría: `StoreCategory` no
                     tiene imagen en la base. Decorativa (`alt=""`): el nombre está
                     debajo y repetirlo sería ruido para quien usa lector de pantalla. */}
                 {c.portada ? (
-                  <Foto className="cat-card-foto" src={c.portada.url} alt="" loading="lazy" sizes={TAMANOS.tarjeta} />
+                  <Foto className="cat-card-foto" src={c.portada.url} alt="" loading="lazy" sizes={TAMANOS.categoria} />
                 ) : (
                   <div className="cat-card-foto ph" data-label="sin foto" />
                 )}
@@ -80,6 +85,11 @@ export default function CategoriasEnVivo({
             </li>
           ))}
         </ul>
+        {hayMas && (
+          <a href="/tienda/" className={`${buttonVariants({ variant: 'outline', size: 'lg' })} cat-todas`}>
+            Ver las {datos.length} categorías
+          </a>
+        )}
       </div>
     </section>
   );

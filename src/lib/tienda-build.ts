@@ -6,6 +6,7 @@ import {
   fetchBanners,
   fetchCategorias,
   fetchColeccion,
+  fetchColecciones,
   fetchInfo,
   fetchProductos,
   fetchProductosCompletos,
@@ -36,6 +37,8 @@ export interface DatosTienda {
    * decoración y no tumba el build.
    */
   coleccion: ColeccionPortada | null;
+  /** Las que tienen página. La portada busca ahí la de enlace `portada`. */
+  colecciones: ColeccionPortada[];
   listados: Listado[];
   /** El catálogo GENERAL (`/tienda/`): todos los productos, también los sin categoría. */
   general: ListadoGeneral;
@@ -61,13 +64,15 @@ export function cargarTienda(): Promise<DatosTienda> {
     fetchBanners().catch(() => [] as Banner[]),
     // Igual que los banners: una colección es decoración, su caída no tumba el build.
     fetchColeccion().catch(() => null),
-  ]).then(([productos, completos, categorias, info, banners, coleccion]) => ({
+    fetchColecciones().catch(() => [] as ColeccionPortada[]),
+  ]).then(([productos, completos, categorias, info, banners, coleccion, colecciones]) => ({
     productos,
     completos,
     categorias,
     info,
     banners,
     coleccion,
+    colecciones,
     // ⚠️ Se deriva de `completos`, NO de `productos`: la respuesta de TARJETA no trae los
     // recargos de las opciones, y sin ellos la tarjeta no puede saber si su precio es un
     // piso («desde $8» en el árbol, que llega a $30). Las dos ya se piden en este mismo

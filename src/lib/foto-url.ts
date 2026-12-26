@@ -28,6 +28,8 @@ export const ANCHOS_DE_FOTO = [400, 800, 1200] as const;
  */
 export const TAMANOS = {
   tarjeta: '(max-width: 560px) 100vw, (max-width: 900px) 50vw, 400px',
+  /** Las de la portada: 2 por fila en el teléfono, 3 en el resto. */
+  categoria: '(max-width: 700px) 50vw, 400px',
 } as const;
 
 /** Ancho fijo de la galería de la ficha y de la miniatura del carrito. */

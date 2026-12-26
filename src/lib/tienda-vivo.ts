@@ -2,6 +2,7 @@ import {
   fetchBanners,
   fetchCategorias,
   fetchColeccion,
+  fetchColecciones,
   fetchInfo,
   fetchProductos,
   fetchProductosCompletos,
@@ -21,4 +22,5 @@ export const infoEnVivo = () => pedirUnaVez('info', fetchInfo);
 export const bannersEnVivo = () => pedirUnaVez('banners', fetchBanners);
 /** La colección de la portada: la piden su franja y «Destacados» (para no repetirla). */
 export const coleccionEnVivo = () => pedirUnaVez('coleccion', fetchColeccion);
+export const coleccionesEnVivo = () => pedirUnaVez('colecciones', fetchColecciones);
 export const trabajosEnVivo = () => pedirUnaVez('trabajos', fetchTrabajos);

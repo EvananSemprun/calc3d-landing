@@ -35,10 +35,10 @@ import CtaCotizar from '../components/CtaCotizar.astro';
 import { cargarTienda } from '../lib/tienda-build';
 import { enlaceDeCotizar } from '../lib/telefono';
 import { rutaDeCategoria, rutasDeListados } from '../lib/paginacion';
-import { destacadosDe, franjaDePortada, idsDeFranja, TOPE_DESTACADOS } from '../lib/portada';
+import { franjaDePortada, productosDePortada, TOPE_DESTACADOS, variadosDe } from '../lib/portada';
 import { FRASE_DE_PAGOS, PREGUNTAS, jsonLdDeFaq, jsonLdDeNegocio } from '../lib/negocio';
 
-const { completos, info, listados, raices, banners, coleccion } = await cargarTienda();
+const { completos, info, listados, raices, banners, coleccion, colecciones } = await cargarTienda();
 const slidesDelHero = bannersDeHero(banners);
 const rutasDeCategoria = rutasDeListados(listados);
 
@@ -48,9 +48,9 @@ const rutasDeCategoria = rutasDeListados(listados);
 // el buscador) y `ColeccionEnVivo` la refresca al montar. Sin colección vigente, null: no se
 // dibuja nada bajo el hero. «Destacados» es otra franja, siempre presente, más abajo.
 // La franja usa la versión completa de cada producto (para decir «desde» igual que
-// destacados) y destacados deja afuera lo que la franja ya muestra.
+// destacados) y destacados deja afuera esa categoría (`variadosDe`).
 const franjaInicial = franjaDePortada(coleccion, TOPE_DESTACADOS, completos);
-const destacados = destacadosDe(completos, TOPE_DESTACADOS, idsDeFranja(franjaInicial));
+const destacados = variadosDe(completos, TOPE_DESTACADOS, coleccion);
 
 const beneficios = [
   { titulo: 'Hecho a pedido', texto: 'Producimos cuando encargas. Sin stock viejo.' },
@@ -78,7 +78,7 @@ const datosEstructurados = [jsonLdDeNegocio(Astro.site?.href), jsonLdDeFaq(PREGU
   jsonLd={datosEstructurados}
   categorias={raices}
 >
-  <HeroEnVivo enlaceCotizar={enlaceDeCotizar(info)} slidesIniciales={slidesDelHero} rutasDeCategoria={rutasDeCategoria} arte={{ src: bananoHola.src, width: bananoHola.width, height: bananoHola.height }} client:load />
+  <HeroEnVivo productosIniciales={productosDePortada(colecciones, completos, coleccion)} enlaceCotizar={enlaceDeCotizar(info)} slidesIniciales={slidesDelHero} rutasDeCategoria={rutasDeCategoria} arte={{ src: bananoHola.src, width: bananoHola.width, height: bananoHola.height }} client:load />
 
   <ColeccionEnVivo inicial={franjaInicial} tope={TOPE_DESTACADOS} tasa={info.rate} client:load />
 

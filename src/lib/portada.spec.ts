@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { adapt } from './producto';
-import { destacadosDe, franjaDePortada, idsDeFranja, TOPE_DESTACADOS, type ColeccionPortada } from './portada';
+import {
+  destacadosDe,
+  franjaDePortada,
+  idsDeFranja,
+  productosDePortada,
+  TOPE_DESTACADOS,
+  variadosDe,
+  type ColeccionPortada,
+} from './portada';
 import { hayRecargo } from './producto';
 
 const con = (id: string) => adapt({ slug: id, name: id, priceUsd: 10, minQty: 1, badge: 'Nuevo' });
@@ -132,5 +140,60 @@ describe('la colección y destacados no se contradicen (2026-12-19)', () => {
   it('solo cuentan los que la franja MUESTRA: lo que quedó tras el tope sí puede ser destacado', () => {
     const franja = franjaDePortada(coleccion(['a', 'b', 'c']), 2);
     expect([...idsDeFranja(franja)]).toEqual(['a', 'b']);
+  });
+});
+
+describe('la portada varía lo que muestra', () => {
+  const de = (id: string, cat: string | null, conFoto = true) =>
+    adapt({
+      slug: id,
+      name: id,
+      priceUsd: 10,
+      minQty: 1,
+      category: cat ? { slug: cat, name: cat } : null,
+      images: conFoto ? [{ url: `https://x/${id}.png` }] : [],
+    } as Parameters<typeof adapt>[0]);
+  const coleccion = (slug: string, productos: ReturnType<typeof de>[], valor: string | null = null): ColeccionPortada => ({
+    slug,
+    titulo: slug,
+    subtitulo: null,
+    verTodo: { tipo: valor ? 'CATEGORIA' : 'NONE', valor },
+    productos,
+  });
+  const CATALOGO = [
+    de('n1', 'navidad'), de('n2', 'navidad'), de('n3', 'navidad'),
+    de('m1', 'marvel'), de('m2', 'marvel'), de('m3', 'marvel'),
+    de('z1', 'zelda'), de('s1', null), de('s2', null), de('s3', null),
+  ];
+  const ids = (ps: { id: string }[]) => ps.map((p) => p.id);
+
+  it('destacados: sin la categoría de la colección y dos por categoría como máximo', () => {
+    const navidad = coleccion('navidad-2026', [CATALOGO[0]], 'navidad');
+    expect(ids(variadosDe(CATALOGO, 8, navidad))).toEqual(['m1', 'm2', 'z1', 's1', 's2', 's3']);
+    expect(ids(variadosDe(CATALOGO, 3, navidad))).toEqual(['m1', 'm2', 'z1']);
+  });
+
+  it('sin enlace a una categoría, la deduce si todos los productos son de la misma', () => {
+    expect(ids(variadosDe(CATALOGO, 8, coleccion('x', [CATALOGO[0], CATALOGO[1]])))).not.toContain('n3');
+  });
+
+  it('una colección mezclada solo quita lo que muestra; una sin categoría no vacía nada', () => {
+    expect(ids(variadosDe(CATALOGO, 8, coleccion('x', [CATALOGO[0], CATALOGO[3]])))).toEqual(
+      ['n2', 'n3', 'm2', 'm3', 'z1', 's1', 's2', 's3'],
+    );
+    expect(ids(variadosDe(CATALOGO, 9, coleccion('x', [CATALOGO[7]])))).toEqual(['n1', 'n2', 'm1', 'm2', 'z1', 's2', 's3']);
+  });
+
+  it('junto a la mascota van los de la colección «portada», en su orden y hasta tres', () => {
+    const elegidos = coleccion('portada', [de('z1', 'zelda'), de('n1', 'navidad'), de('m1', 'marvel'), de('m2', 'marvel')]);
+    expect(ids(productosDePortada([coleccion('otra', [CATALOGO[1]]), elegidos], CATALOGO, null))).toEqual(['z1', 'n1', 'm1']);
+  });
+
+  it('sin esa colección (o vacía), uno por categoría, con foto y fuera de la temporada', () => {
+    const navidad = coleccion('navidad-2026', [], 'navidad');
+    const catalogo = [de('m0', 'marvel'), ...CATALOGO.slice(0, 7), de('c1', 'colegio', false), de('g1', 'gta')];
+    for (const cs of [[], [coleccion('portada', [])]]) {
+      expect(ids(productosDePortada(cs, catalogo, navidad))).toEqual(['m0', 'z1', 'g1']);
+    }
   });
 });

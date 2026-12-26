@@ -4,7 +4,11 @@ import { buttonVariants } from '@/components/ui/button';
 import { fetchBanners } from '@/lib/api';
 import { bannersDeHero, enlaceBanner, type Banner } from '@/lib/banner';
 import { useEnVivo } from '@/lib/vivo';
-import Nieve from './Nieve';
+import Foto from '@/components/ui/Foto';
+import { ANCHO_DE_MINIATURA } from '@/lib/foto-url';
+import { productosDePortada } from '@/lib/portada';
+import { rutaFicha, type ProductoVitrina } from '@/lib/producto';
+import { coleccionEnVivo, coleccionesEnVivo, completosEnVivo } from '@/lib/tienda-vivo';
 
 /**
  * El hero de la portada, EN VIVO.
@@ -14,7 +18,7 @@ import Nieve from './Nieve';
  * banner, apagar el último o cambiar el orden se ve sin reconstruir.
  *
  * ⚠️ **Se conserva la FORMA del DOM**: `section.hero.hero-home > .container.hero-art-grid
- * > div` + la imagen hermana. Las reglas de la animación de entrada se enganchan con
+ * > div` + el arte hermano (`.hero-escena`, o la imagen del banner). Las reglas de la animación de entrada se enganchan con
  * hijo directo sobre esa estructura (ver «Entrada de la página» en global.css); envolver
  * los textos en un div más apaga la entrada **sin que nada falle**.
  *
@@ -31,6 +35,7 @@ export default function HeroEnVivo({
   rutasDeCategoria = {},
   arte,
   enlaceCotizar = null,
+  productosIniciales = [],
 }: {
   slidesIniciales: Banner[];
   rutasDeCategoria?: Record<string, string>;
@@ -38,8 +43,18 @@ export default function HeroEnVivo({
   arte: { src: string; width: number; height: number };
   /** El enlace de WhatsApp horneado en el build (`enlaceDeCotizar`); sin él, «#». */
   enlaceCotizar?: string | null;
+  /** Los que acompañan a la mascota (`productosDePortada`). */
+  productosIniciales?: ProductoVitrina[];
 }) {
   const { datos: slides } = useEnVivo(slidesIniciales, async () => bannersDeHero(await fetchBanners()));
+  const { datos: productos } = useEnVivo(productosIniciales, async () => {
+    const [colecciones, completos, vigente] = await Promise.all([
+      coleccionesEnVivo().catch(() => []),
+      completosEnVivo(),
+      coleccionEnVivo().catch(() => null),
+    ]);
+    return productosDePortada(colecciones, completos, vigente);
+  });
   const [activa, setActiva] = useState(0);
   const caja = useRef<HTMLElement>(null);
 
@@ -60,9 +75,7 @@ export default function HeroEnVivo({
 
   if (slides.length === 0) {
     return (
-      <section className="hero hero-home" aria-label="Banano Lab, impresión 3D a pedido">
-        {/* La nieve de diciembre: hermana del `.container`, nunca adentro (ver `Nieve.tsx`). */}
-        <Nieve />
+      <section className="hero hero-home hero-marca" aria-label="Banano Lab, impresión 3D a pedido">
         <div className="container hero-art-grid">
           <div>
             <span className="kicker">Impresión 3D</span>
@@ -90,14 +103,23 @@ export default function HeroEnVivo({
               <Buscador />
             </div>
           </div>
-          <img
-            className="hero-art"
-            src={arte.src}
-            width={arte.width}
-            height={arte.height}
-            alt=""
-            loading="eager"
-          />
+          {/* El resplandor y las líneas de capa van en `.hero-escena::before`: solo detrás
+              de la mascota, nunca del texto. */}
+          <div className="hero-escena">
+            <img className="hero-art" src={arte.src} width={arte.width} height={arte.height} alt="" loading="eager" />
+            {productos.length > 0 && (
+              <ul className="hero-piezas" aria-label="Algunas de nuestras piezas">
+                {productos.map((p) => (
+                  <li key={p.id}>
+                    <a className="hero-pieza" href={rutaFicha(p.id)}>
+                      <Foto src={p.image?.url ?? ''} alt="" ancho={ANCHO_DE_MINIATURA} width={120} height={120} />
+                      <span>{p.name}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </section>
     );
@@ -125,8 +147,6 @@ export default function HeroEnVivo({
           <img src={slides[activa].backgroundUrl ?? ''} alt="" />
         </div>
       )}
-      {/* Encima del fondo (va después en el DOM) y debajo del `.container`. */}
-      <Nieve />
       <div className="container">
         {slides.map((b, i) => {
           const href = enlaceBanner(b, rutasDeCategoria);

@@ -1,7 +1,7 @@
 import TarjetaProducto from './TarjetaProducto';
 import Carrusel from '@/components/ui/Carrusel';
 import type { TasaApi } from '@/lib/api';
-import { destacadosDe, franjaDePortada, idsDeFranja } from '@/lib/portada';
+import { destacadosDe, variadosDe } from '@/lib/portada';
 import type { ProductoVitrina } from '@/lib/producto';
 import { coleccionEnVivo, completosEnVivo } from '@/lib/tienda-vivo';
 import { useEnVivo } from '@/lib/vivo';
@@ -37,7 +37,7 @@ export default function DestacadosEnVivo({
   categoria?: string;
   /** Fila deslizable en vez de grilla: para una colección, donde se espera desplazar. */
   fila?: boolean;
-  /** En la portada: no repetir lo que ya muestra la franja de la colección, justo arriba. */
+  /** En la portada: no repetir la colección que sale justo arriba, y variar (`variadosDe`). */
   sinLosDeLaColeccion?: boolean;
 }) {
   const { datos } = useEnVivo(inicial, async () => {
@@ -46,11 +46,8 @@ export default function DestacadosEnVivo({
       completosEnVivo(),
       sinLosDeLaColeccion ? coleccionEnVivo().catch(() => null) : null,
     ]);
-    return destacadosDe(
-      categoria ? todos.filter((p) => p.cat === categoria) : todos,
-      tope,
-      idsDeFranja(franjaDePortada(coleccion, tope)),
-    );
+    if (sinLosDeLaColeccion) return variadosDe(todos, tope, coleccion);
+    return destacadosDe(categoria ? todos.filter((p) => p.cat === categoria) : todos, tope);
   });
   // ⚠️ Un id fijo se repetiría al haber DOS franjas en la portada, y `aria-labelledby`
   // apuntaría siempre a la primera.
