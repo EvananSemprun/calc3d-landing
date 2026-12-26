@@ -18,6 +18,8 @@ export interface LineaPedido {
   qty: number;
   options: Record<string, string>;
   customNote?: string;
+  /** Id del campo → valor. */
+  customFields?: Record<string, string>;
   customImageKey?: string;
 }
 
@@ -32,6 +34,7 @@ export function itemsParaPedido(items: ItemCarrito[]): LineaPedido[] {
   return items.map((i) => {
     const linea: LineaPedido = { slug: i.id, qty: i.qty, options: i.opts ?? {} };
     if (i.customNote) linea.customNote = i.customNote;
+    if (i.campos?.length) linea.customFields = Object.fromEntries(i.campos.map((c) => [c.id, c.valor]));
     if (i.customImageKey) linea.customImageKey = i.customImageKey;
     return linea;
   });
@@ -109,8 +112,15 @@ export function problemasDelPedido(items: ItemCarrito[]): ProblemaPedido[] {
       problemas.push({ renglon, texto: `Corrige la cantidad de «${nom}»: ${motivo}.` });
       return;
     }
+    if (i.faltan?.length) {
+      problemas.push({
+        renglon,
+        texto: `A «${nom}» le faltan datos: ${i.faltan.join(', ')}. Toca «Completar datos».`,
+      });
+      return;
+    }
     // La personalización es el dato con el que se fabrica la pieza: sin ella no se manda.
-    if (i.notaObligatoria && !i.customNote?.trim()) {
+    if (i.notaObligatoria && !i.customNote?.trim() && !i.campos?.length) {
       problemas.push({
         renglon,
         texto: `Falta la personalización de «${nom}». Quítalo y agrégalo de nuevo desde su página, con el cuadro completo.`,
@@ -167,9 +177,14 @@ export function mensajePedido({
     // «3 ×» no se sabe si es de uno o de los tres.
     if (i.customNote && i.qty > 1 && i.mismosNombres) extra.push(`   (mismos nombres para los ${i.qty})`);
     if (i.customNote) extra.push(`   ${i.customNote.split('\n').join('\n   ')}`);
-    // La foto NO viaja: la clave del bucket no le sirve a nadie en un chat. Se le pide al
-    // cliente que la mande acá, que es donde ya está escribiendo.
-    if (i.customImageKey) extra.push('   (te mando la foto por aquí)');
+    if (i.campos?.length) {
+      if (i.qty > 1) extra.push(`   (los ${i.qty} con estos datos)`);
+      extra.push(...i.campos.map((c) => `   ${c.campo}: ${c.valor}`));
+    }
+    // La foto llega como enlace. Un renglón guardado antes del 2026-12-25 solo tiene la
+    // clave del bucket, que en un chat no sirve: ahí se le pide que la mande.
+    if (i.customImageUrl) extra.push(`   Foto: ${i.customImageUrl}`);
+    else if (i.customImageKey) extra.push('   (te mando la foto por aquí)');
     return [fila, ...extra];
   });
   const total = totalPedido(items);

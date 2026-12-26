@@ -16,8 +16,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Carrito from './Carrito';
 import { CLAVE_CARRITO } from '@/lib/carrito';
 import { fetchProductos } from '@/lib/api';
+import { irACompletar } from '@/lib/completar';
 import { adapt } from '@/lib/producto';
 
+vi.mock('@/lib/completar', () => ({ irACompletar: vi.fn() }));
 vi.mock('@/lib/api', async () => {
   const real = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
   return {
@@ -261,10 +263,90 @@ describe('personalización obligatoria en el cajón', () => {
     await waitFor(() => expect(boton()).toBeTruthy());
   });
 
-  it('con la nota escrita no pregunta nada y sale', async () => {
+  it('con la nota escrita sale', async () => {
     sembrar([{ ...INFINITO, customNote: 'Y y J', notaObligatoria: true }]);
     await abrir();
     await waitFor(() => expect(boton()).toBeTruthy());
-    expect(fetchProductos).not.toHaveBeenCalled();
+  });
+});
+
+/** Lo mismo con los campos y la foto: el renglón guardado no sabe qué configuró el dueño después. */
+describe('campos y foto en el cajón', () => {
+  const texto = { type: 'TEXT' as const, maxLength: 1, options: [], hint: null, required: true, onlyFor: null };
+  const PAR = { id: 'par', qty: 1, opts: { Modelo: 'Gatitos' }, unit: 3, nombre: 'Par de llaveros' };
+  const DATOS = [{ id: 'ini', campo: 'Inicial', valor: 'Y' }];
+  const catalogo = (extra: object) =>
+    vi.mocked(fetchProductos).mockResolvedValue([
+      adapt({ slug: 'par', name: 'Par', priceUsd: 3, minQty: 1, custom: true, customFields: [{ ...texto, id: 'ini', label: 'Inicial' }], ...extra }),
+    ]);
+  const boton = () => screen.queryByRole('link', { name: 'Pedir por WhatsApp' });
+  const mensaje = () => decodeURIComponent((boton() as HTMLAnchorElement).href);
+  beforeEach(() => {
+    vi.mocked(fetchProductos).mockReset().mockResolvedValue([]);
+    sessionStorage.clear();
+  });
+
+  it('cada dato se ve en su línea y sale en el mensaje', async () => {
+    catalogo({});
+    sembrar([{ ...PAR, campos: DATOS }]);
+    await abrir();
+    await waitFor(() => expect(boton()).toBeTruthy());
+    expect(screen.getByText('Inicial: Y')).toBeTruthy();
+    expect(mensaje()).toContain('\n   Inicial: Y');
+    expect(screen.queryByRole('button', { name: /Completar datos/ })).toBeNull();
+  });
+
+  it.each([
+    ['un carrito de antes, con su nota', { customNote: 'Y y J' }],
+    ['un dato que hoy no vale', { campos: [{ id: 'ini', campo: 'Inicial', valor: 'YJ' }] }],
+  ])('%s: avisa, no deja mandarlo y ofrece completarlo', async (_c, extra) => {
+    catalogo({});
+    sembrar([{ ...PAR, ...extra }]);
+    await abrir();
+    expect(await screen.findByText(/le faltan datos: Inicial/)).toBeTruthy();
+    expect(boton()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Completar datos de Par de llaveros' }));
+    expect(irACompletar).toHaveBeenCalledWith(expect.objectContaining({ id: 'par', ...extra }));
+    if ('customNote' in extra) expect(screen.getByText('Nota anterior: Y y J')).toBeTruthy();
+  });
+
+  it('un campo renombrado se muestra con su nombre de hoy', async () => {
+    catalogo({ customFields: [{ ...texto, id: 'ini', label: 'Letra' }] });
+    sembrar([{ ...PAR, campos: DATOS }]);
+    await abrir();
+    expect(await screen.findByText('Letra: Y')).toBeTruthy();
+  });
+
+  it('un renglón con un dato que hoy no vale se puede quitar', async () => {
+    catalogo({});
+    sembrar([{ ...PAR, campos: [{ id: 'ini', campo: 'Inicial', valor: 'YJ' }] }]);
+    await abrir();
+    expect(await screen.findByText(/le faltan datos/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(CLAVE_CARRITO)!)).toEqual([]));
+  });
+
+  it('si el dueño quitó los campos, lo ya escrito sale igual', async () => {
+    catalogo({ customFields: [], customRequired: true });
+    sembrar([{ ...PAR, campos: DATOS }]);
+    await abrir();
+    await waitFor(() => expect(boton()).toBeTruthy());
+    expect(mensaje()).toContain('Inicial: Y');
+  });
+
+  it('si el catálogo no contesta, no se pierde la venta', async () => {
+    vi.mocked(fetchProductos).mockRejectedValue(new Error('sin red'));
+    sembrar([{ ...PAR, campos: DATOS }]);
+    await abrir();
+    await waitFor(() => expect(boton()).toBeTruthy());
+  });
+
+  it('la foto sale solo si el producto la acepta HOY', async () => {
+    const foto = { customImageKey: 'k', customImageUrl: 'https://fotos/x.png' };
+    catalogo({ customPhoto: false });
+    sembrar([{ ...PAR, campos: DATOS, ...foto }]);
+    await abrir();
+    await waitFor(() => expect(boton()).toBeTruthy());
+    expect(mensaje()).not.toContain('https://fotos/x.png');
   });
 });

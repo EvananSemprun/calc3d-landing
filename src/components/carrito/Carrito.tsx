@@ -35,11 +35,14 @@ import {
   fijarMismosNombres,
   leer,
   quitar,
-  claveDeItem,
+  claveDe,
   EVENTO_ABRIR_CARRITO,
   type ItemCarrito,
 } from '@/lib/carrito';
 import { fetchInfo, fetchProductos, type InfoApi } from '@/lib/api';
+import { revisarCampos } from '@/lib/campos';
+import { irACompletar } from '@/lib/completar';
+import type { ProductoVitrina } from '@/lib/producto';
 import {
   describirOpciones,
   formatoMonto,
@@ -51,7 +54,24 @@ import {
 import { equivalenteEnMoneda, totalRenglon } from '@/lib/precio';
 import { urlWhatsapp } from '@/lib/telefono';
 
-const claveDe = (i: ItemCarrito) => claveDeItem(i.id, i.opts, i.customNote, i.customImageKey);
+/**
+ * El renglón como lo ve HOY el catálogo. Lo guardado no sabe qué configuró el dueño
+ * después: una nota que ahora es obligatoria, campos nuevos, un color que se quitó o la
+ * foto apagada. Sin el producto (no contestó o no está) vale lo guardado.
+ */
+function alDia(i: ItemCarrito, p: ProductoVitrina | undefined): ItemCarrito {
+  if (!p) return i;
+  const hoy: ItemCarrito = { ...i, notaObligatoria: p.custom && p.customRequired };
+  if (!p.customPhoto) {
+    delete hoy.customImageKey;
+    delete hoy.customImageUrl;
+  }
+  if (!p.custom || !p.customFields.length) return hoy;
+  const valores = Object.fromEntries((i.campos ?? []).map((c) => [c.id, c.valor]));
+  const { errores, datos } = revisarCampos(p.customFields, i.opts, valores);
+  const faltan = p.customFields.filter((c) => errores[c.id]).map((c) => c.label);
+  return { ...hoy, notaObligatoria: false, campos: datos, ...(faltan.length ? { faltan } : {}) };
+}
 
 // Último número pintado; null = aún no se pintó nada (la primera carga no festeja).
 let ultimoConteo: number | null = null;
@@ -87,9 +107,9 @@ function sincronizarInsignia() {
 export default function Carrito() {
   const [abierto, setAbierto] = useState(false);
   const [guardados, setItems] = useState<ItemCarrito[]>([]);
-  // Qué productos exigen HOY la personalización (enlace → sí/no), según el catálogo. `null`
-  // = todavía se está preguntando; vacío = no hizo falta o no contestó, y vale lo guardado.
-  const [exigen, setExigen] = useState<Map<string, boolean> | null>(new Map());
+  // Los productos como están HOY (enlace → producto). `null` = todavía se está preguntando;
+  // vacío = no contestó, y vale lo guardado.
+  const [catalogo, setCatalogo] = useState<Map<string, ProductoVitrina> | null>(new Map());
   const [info, setInfo] = useState<InfoApi | null>(null);
   // Distingue "la info todavía viaja" de "la info llegó y no trae WhatsApp". Sin esto,
   // el primer render tras abrir el cajón diría que falta el teléfono del negocio.
@@ -148,16 +168,16 @@ export default function Carrito() {
         .finally(() => setInfoListo(true));
     }
     // ⚠️ El carrito vive en el navegador: un renglón de ayer no sabe que el dueño marcó hoy
-    // «Personalización obligatoria». Se pregunta al abrir, en UNA petición y solo si hay
-    // algún renglón sin nota. Si no contesta no se frena el pedido: sería perder una venta
+    // «Personalización obligatoria» o le puso campos. Se pregunta al abrir, en UNA petición
+    // y solo si hay algo en el pedido. Si no contesta no se frena: sería perder una venta
     // buena por un corte.
-    if (leer().some((i) => !i.customNote?.trim())) {
-      setExigen(null);
+    if (leer().length) {
+      setCatalogo(null);
       fetchProductos()
-        .then((ps) => setExigen(new Map(ps.map((p) => [p.id, p.custom && p.customRequired]))))
-        .catch(() => setExigen(new Map()));
+        .then((ps) => setCatalogo(new Map(ps.map((p) => [p.id, p]))))
+        .catch(() => setCatalogo(new Map()));
     } else {
-      setExigen(new Map());
+      setCatalogo(new Map());
     }
   };
 
@@ -168,10 +188,7 @@ export default function Carrito() {
   // `bajar()`, que desapareció con el selector compartido: ahora `−` se apaga en el
   // mínimo y para sacar algo está «Quitar», que está al lado. Perder un renglón por
   // tocar `−` una vez de más era fácil y no tenía deshacer.
-  const items = guardados.map((i) => ({
-    ...i,
-    notaObligatoria: exigen?.get(i.id) ?? i.notaObligatoria,
-  }));
+  const items = guardados.map((i) => alDia(i, catalogo?.get(i.id)));
   const total = totalPedido(items);
   // El nombre ya no se pide: en WhatsApp el cliente llega con el suyo y pedirlo acá era
   // un campo más entre el cliente y la compra.
@@ -179,7 +196,7 @@ export default function Carrito() {
   // cuál corregir, en vez de abrir WhatsApp con un mensaje absurdo.
   const problemas = problemasDelPedido(items);
   const urlWa =
-    info?.whatsappPhone && exigen && items.length && !problemas.length
+    info?.whatsappPhone && catalogo && items.length && !problemas.length
       ? urlWhatsapp(info.whatsappPhone, mensajePedido({ items, info }))
       : null;
 
@@ -211,8 +228,11 @@ export default function Carrito() {
               </a>
             </div>
           ) : (
-            items.map((i) => {
-              const clave = claveDe(i);
+            items.map((i, n) => {
+              // La clave es la del renglón GUARDADO: `alDia` puede cambiar sus datos y con la
+              // otra «Quitar» no encontraría nada.
+              const guardado = guardados[n];
+              const clave = claveDe(guardado);
               const detalle = describirOpciones(i.opts);
               return (
                 <div className="cart-row" key={clave}>
@@ -224,7 +244,26 @@ export default function Carrito() {
                   <div className="cart-row-body">
                     <div className="cart-row-name">{i.nombre ?? i.id}</div>
                     {detalle && <div className="dim cart-row-opts">{detalle}</div>}
-                    {i.customNote && <div className="dim cart-row-opts">Nota: {i.customNote}</div>}
+                    {i.campos?.map((c) => (
+                      <div className="dim cart-row-opts" key={c.id}>
+                        {c.campo}: {c.valor}
+                      </div>
+                    ))}
+                    {i.customNote && (
+                      <div className="dim cart-row-opts">
+                        {i.faltan ? 'Nota anterior' : 'Nota'}: {i.customNote}
+                      </div>
+                    )}
+                    {i.faltan && (
+                      <button
+                        className="cart-completar"
+                        type="button"
+                        aria-label={`Completar datos de ${i.nombre ?? 'este producto'}`}
+                        onClick={() => irACompletar(guardado)}
+                      >
+                        Completar datos
+                      </button>
+                    )}
                     {/* El unitario YA trae el mayoreo y los recargos; el subtotal es
                         lo que ese renglón suma al total. Antes solo estaba el unitario,
                         así que con 10 unidades no había forma de ver cuánto pesaba. */}
@@ -286,7 +325,7 @@ export default function Carrito() {
               <a className="btn-wa" href={urlWa} target="_blank" rel="noopener noreferrer">
                 Pedir por WhatsApp
               </a>
-            ) : infoListo && exigen ? (
+            ) : infoListo && catalogo ? (
               <p className="dim cart-wa-falta">Falta el WhatsApp del negocio para armar el enlace.</p>
             ) : (
               <p className="dim cart-wa-falta">Preparando el enlace de WhatsApp…</p>

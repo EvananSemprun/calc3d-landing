@@ -5,18 +5,21 @@
 // El unitario que se guarda en el carrito es base + recargos de opción, SIN el tramo
 // por cantidad: el carrito aplica el tramo con la cantidad actual del renglón. Guardarlo
 // ya con descuento lo aplicaría dos veces.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Galeria from './Galeria';
 import Opciones from './Opciones';
 import Cantidad from '@/components/ui/Cantidad';
 import PreguntaNombres from './PreguntaNombres';
+import CamposDePersonalizacion from './CamposDePersonalizacion';
 import Personalizacion from './Personalizacion';
 import { Badge } from '@/components/ui/badge';
 import { useCruce } from '@/components/ui/Cruce';
 import { INSIGNIA_AHORRO, INSIGNIA_NUEVO } from '@/components/catalogo/insignias';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { abrirCarrito, agregar as agregarAlCarrito } from '@/lib/carrito';
+import { camposQueSePiden, revisarCampos } from '@/lib/campos';
+import { abrirCarrito, agregar as agregarAlCarrito, reemplazar, type EntradaCarrito } from '@/lib/carrito';
+import { renglonACompletar, terminarDeCompletar } from '@/lib/completar';
 import { hechosDeFicha, precioBaseConOpciones, seleccionInicial } from '@/lib/ficha';
 import {
   cantidadDeNombres,
@@ -63,10 +66,22 @@ function textoDeDescuento(precioLista: number, tramo: Tramo) {
 }
 
 export default function Ficha({ producto: p, info }: Props) {
-  const [elegido, setElegido] = useState<Record<string, string | undefined>>(() =>
-    seleccionInicial(p),
+  // Se llegó desde «Completar datos» del carrito: arranca con lo que ese renglón ya tenía
+  // y, al guardar, lo reemplaza.
+  const [completando, setCompletando] = useState(() => renglonACompletar(p.id));
+  const avisoDeCompletar = useRef<HTMLDivElement>(null);
+  useEffect(() => avisoDeCompletar.current?.scrollIntoView?.({ block: 'start' }), []);
+  const [elegido, setElegido] = useState<Record<string, string | undefined>>(() => {
+    const inicial: Record<string, string | undefined> = seleccionInicial(p);
+    for (const g of p.optionGroups) {
+      const previa = completando?.item.opts[g.name];
+      if (previa && g.options.some((o) => o.value === previa)) inicial[g.name] = previa;
+    }
+    return inicial;
+  });
+  const [cantidad, setCantidad] = useState(() =>
+    Math.max(completando?.item.qty ?? 1, p.minQty || 1),
   );
-  const [cantidad, setCantidad] = useState(p.minQty || 1);
   const [fotoActiva, setFotoActiva] = useState(0);
   const [nota, setNota] = useState('');
   // ¿Los mismos nombres para todas las unidades? Solo se pregunta con cantidad > 1.
@@ -78,6 +93,18 @@ export default function Ficha({ producto: p, info }: Props) {
   // Se intentó agregar con la personalización obligatoria sin escribir. El aviso sale al
   // intentar y no antes: un cuadro que regaña recién abierto se lee como un error.
   const [intentoSinNota, setIntentoSinNota] = useState(false);
+  // Campos propios del producto (en lugar del cuadro). Con ellos no cuentan ni la nota
+  // obligatoria ni los nombres: cada campo dice lo suyo.
+  const conCampos = p.custom && p.customFields.length > 0;
+  const [valores, setValores] = useState<Record<string, string>>(() =>
+    Object.fromEntries((completando?.item.campos ?? []).map((c) => [c.id, c.valor])),
+  );
+  const [intentoSinDatos, setIntentoSinDatos] = useState(false);
+  const cajaDeCampos = useRef<HTMLDivElement>(null);
+  const camposPedidos = conCampos ? camposQueSePiden(p.customFields, elegido) : [];
+  const revision = revisarCampos(camposPedidos, elegido, valores);
+  const primeroConError = camposPedidos.findIndex((c) => revision.errores[c.id]);
+  const conFoto = info.storageReady && p.customPhoto;
   const cuadroNota = useRef<HTMLTextAreaElement>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -98,8 +125,10 @@ export default function Ficha({ producto: p, info }: Props) {
   // ¿Este producto pide nombres? Sale de la etiqueta de lo elegido, no de su slug.
   // `undefined` = no pide (todo el resto del catálogo); `null` = pide, sin tope declarado.
   const pideNombres = useMemo(
-    () => p.optionGroups.some((g) => g.options.some((o) => cantidadDeNombres(o.value) !== null)),
-    [p.optionGroups],
+    () =>
+      !conCampos &&
+      p.optionGroups.some((g) => g.options.some((o) => cantidadDeNombres(o.value) !== null)),
+    [p.optionGroups, conCampos],
   );
   const maximoDeNombres = pideNombres ? nombresPedidos(p.optionGroups, elegido) : undefined;
   const problemaNombres =
@@ -107,7 +136,7 @@ export default function Ficha({ producto: p, info }: Props) {
 
   // La casilla «Personalización obligatoria» del panel. Si el producto pide NOMBRES manda
   // esa regla, que ya es obligatoria y además controla cuántos.
-  const exigeNota = p.custom && p.customRequired;
+  const exigeNota = p.custom && p.customRequired && !conCampos;
   const faltaNota = exigeNota && !pideNombres && !nota.trim();
 
   // Pide nombres y más de una unidad: hay que aclarar a cuántas valen. Sin respuesta, o con
@@ -168,14 +197,26 @@ export default function Ficha({ producto: p, info }: Props) {
       cuadroNota.current?.focus();
       return;
     }
-    let extra: { customNote?: string; customImageKey?: string; mismosNombres?: boolean } = {};
+    if (primeroConError !== -1) {
+      setIntentoSinDatos(true);
+      cajaDeCampos.current
+        ?.querySelectorAll<HTMLElement>('input, select')
+        [primeroConError]?.focus();
+      return;
+    }
+    const extra: Pick<
+      EntradaCarrito,
+      'customNote' | 'campos' | 'customImageKey' | 'customImageUrl'
+    > = conCampos ? { campos: revision.datos } : { customNote: nota.trim() || undefined };
     try {
-      if (foto) {
+      if (foto && conFoto) {
         setSubiendo(true);
-        const customImageKey = await pedirUrlDeFoto(foto);
-        extra = { customNote: nota.trim() || undefined, customImageKey };
-      } else if (nota.trim()) {
-        extra = { customNote: nota.trim() };
+        const subida = await pedirUrlDeFoto(foto, p.id);
+        extra.customImageKey = subida.key;
+        extra.customImageUrl = subida.url;
+      } else if (completando && conFoto) {
+        extra.customImageKey = completando.item.customImageKey;
+        extra.customImageUrl = completando.item.customImageUrl;
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo subir la foto.');
@@ -188,7 +229,7 @@ export default function Ficha({ producto: p, info }: Props) {
     const opts: Record<string, string> = {};
     for (const [k, v] of Object.entries(elegido)) if (v) opts[k] = v;
 
-    agregarAlCarrito({
+    const entrada: EntradaCarrito = {
       id: p.id,
       qty: cantidad,
       opts,
@@ -204,11 +245,21 @@ export default function Ficha({ producto: p, info }: Props) {
       ...extra,
       ...(exigeNota ? { notaObligatoria: true } : {}),
       ...(preguntarMismos && nota.trim() ? { mismosNombres: true } : {}),
-    });
+    };
+    if (completando) {
+      reemplazar(completando.clave, entrada);
+      terminarDeCompletar();
+      setCompletando(null);
+      setCantidad(p.minQty || 1);
+    } else {
+      agregarAlCarrito(entrada);
+    }
 
     // Agregado: se limpia la personalización para el próximo renglón.
     setNota('');
     setIntentoSinNota(false);
+    setValores({});
+    setIntentoSinDatos(false);
     setMismosNombres(undefined);
     setFoto(null);
     setAgregado(true);
@@ -218,7 +269,7 @@ export default function Ficha({ producto: p, info }: Props) {
     // El aviso es flotante (sonner) y lleva el camino al pedido. NO se abre el cajón
     // solo: el visitante que está armando un pedido de varias piezas tendría que
     // cerrarlo en cada una.
-    toast.success('Agregado a tu pedido', {
+    toast.success(completando ? 'Pedido actualizado' : 'Agregado a tu pedido', {
       description: `${cantidad} × ${p.name}`,
       action: { label: 'Ver pedido', onClick: abrirCarrito },
     });
@@ -362,9 +413,32 @@ export default function Ficha({ producto: p, info }: Props) {
           </p>
         )}
 
+        {completando && (
+          <div className="pdp-completar" role="status" ref={avisoDeCompletar}>
+            <strong>Completa los datos de este producto.</strong>
+            {completando.item.customNote && (
+              <p className="dim">Nota anterior: {completando.item.customNote}</p>
+            )}
+            {conFoto && completando.item.customImageKey && !foto && (
+              <p className="dim">La foto que agregaste se conserva.</p>
+            )}
+          </div>
+        )}
+
         {p.custom && (
           <Personalizacion
-            storageReady={info.storageReady}
+            conFoto={conFoto}
+            campos={
+              conCampos ? (
+                <CamposDePersonalizacion
+                  campos={camposPedidos}
+                  valores={valores}
+                  onCambiar={(id, valor) => setValores((prev) => ({ ...prev, [id]: valor }))}
+                  errores={intentoSinDatos ? revision.errores : {}}
+                  contenedor={cajaDeCampos}
+                />
+              ) : undefined
+            }
             nota={nota}
             onNota={setNota}
             foto={foto}
@@ -404,7 +478,7 @@ export default function Ficha({ producto: p, info }: Props) {
             onClick={agregar}
             disabled={subiendo || problemaNombres !== null || faltaAclararNombres}
           >
-            {subiendo ? 'Subiendo foto…' : agregado ? 'Agregado ✓' : 'Agregar al pedido'}
+            {subiendo ? 'Subiendo foto…' : agregado ? 'Agregado ✓' : completando ? 'Guardar en el pedido' : 'Agregar al pedido'}
           </Button>
         </div>
         {error && (

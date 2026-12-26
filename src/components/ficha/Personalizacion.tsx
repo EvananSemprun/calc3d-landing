@@ -1,13 +1,17 @@
-// Personalización (solo productos `custom`): una nota —opcional u obligatoria, según la
-// casilla «Personalización obligatoria» del panel— y, si el almacenamiento
-// está configurado (`storageReady`), una foto. Sin R2 el cargador no aparece y el
+// Personalización (solo productos `custom`): los campos propios del producto o, si no
+// tiene, una nota —opcional u obligatoria, según la
+// casilla «Personalización obligatoria» del panel— y, si el producto
+// la acepta y el almacenamiento está configurado (`conFoto`), una foto. Sin R2 el cargador no aparece y el
 // pedido entra solo con la nota.
-import { useEffect, useState, type Ref } from 'react';
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { CUSTOM_IMAGE_MIME_TYPES, motivoRechazoFoto } from '@/lib/subir-foto';
 
 interface Props {
-  storageReady: boolean;
+  /** El producto acepta foto y hay dónde guardarla. */
+  conFoto: boolean;
+  /** Los campos propios del producto: van EN LUGAR del cuadro. */
+  campos?: ReactNode;
   nota: string;
   onNota: (valor: string) => void;
   foto: File | null;
@@ -29,7 +33,8 @@ interface Props {
 }
 
 export default function Personalizacion({
-  storageReady,
+  conFoto,
+  campos,
   nota,
   onNota,
   foto,
@@ -70,46 +75,55 @@ export default function Personalizacion({
 
   return (
     <div className="pdp-custom">
-      <h4>
-        {nombres ? (
-          <label htmlFor="pdp-nota">Escribe los nombres, uno por línea</label>
-        ) : (
-          <>
-            <label htmlFor="pdp-nota">Personalización</label>
-            {!obligatoria && <span className="dim"> (opcional)</span>}
-          </>
-        )}
-      </h4>
-      <textarea
-        id="pdp-nota"
-        ref={cuadroRef}
-        maxLength={500}
-        // Con nombres se muestran todos los renglones que se pagaron: un campo de 2 líneas
-        // para 10 nombres obliga a escribir a ciegas dentro de una ventanita.
-        rows={nombres ? Math.min(Math.max(nombres.maximo ?? 4, 3), 12) : 2}
-        placeholder={
-          nombres
-            ? nombres.maximo
-              ? `Uno por línea, hasta ${nombres.maximo}.`
-              : 'Uno por línea.'
-            : (ayuda ?? 'Cuéntanos qué quieres (nombre, logo, color…).')
-        }
-        aria-label={nombres ? 'Escribe los nombres, uno por línea' : undefined}
-        aria-required={obligatoria || undefined}
-        aria-invalid={nombres?.problema || aviso ? true : undefined}
-        aria-describedby={aviso ? 'pdp-nota-aviso' : undefined}
-        value={nota}
-        onChange={(e) => onNota(e.target.value)}
-      />
-      {/* El problema se dice SIEMPRE que exista, no solo al intentar agregar: enterarse de
-          que sobra un nombre recién al apretar el botón es llegar tarde. */}
-      {nombres?.problema && <p className="pdp-custom-error">{nombres.problema}</p>}
-      {aviso && (
-        <p id="pdp-nota-aviso" className="pdp-custom-error" role="alert">
-          {aviso}
-        </p>
+      {campos ? (
+        <>
+          <h4>Personalización</h4>
+          {campos}
+        </>
+      ) : (
+        <>
+          <h4>
+            {nombres ? (
+              <label htmlFor="pdp-nota">Escribe los nombres, uno por línea</label>
+            ) : (
+              <>
+                <label htmlFor="pdp-nota">Personalización</label>
+                {!obligatoria && <span className="dim"> (opcional)</span>}
+              </>
+            )}
+          </h4>
+          <textarea
+            id="pdp-nota"
+            ref={cuadroRef}
+            maxLength={500}
+            // Con nombres se muestran todos los renglones que se pagaron: un campo de 2 líneas
+            // para 10 nombres obliga a escribir a ciegas dentro de una ventanita.
+            rows={nombres ? Math.min(Math.max(nombres.maximo ?? 4, 3), 12) : 2}
+            placeholder={
+              nombres
+                ? nombres.maximo
+                  ? `Uno por línea, hasta ${nombres.maximo}.`
+                  : 'Uno por línea.'
+                : (ayuda ?? 'Cuéntanos qué quieres (nombre, logo, color…).')
+            }
+            aria-label={nombres ? 'Escribe los nombres, uno por línea' : undefined}
+            aria-required={obligatoria || undefined}
+            aria-invalid={nombres?.problema || aviso ? true : undefined}
+            aria-describedby={aviso ? 'pdp-nota-aviso' : undefined}
+            value={nota}
+            onChange={(e) => onNota(e.target.value)}
+          />
+          {/* El problema se dice SIEMPRE que exista, no solo al intentar agregar: enterarse de
+              que sobra un nombre recién al apretar el botón es llegar tarde. */}
+          {nombres?.problema && <p className="pdp-custom-error">{nombres.problema}</p>}
+          {aviso && (
+            <p id="pdp-nota-aviso" className="pdp-custom-error" role="alert">
+              {aviso}
+            </p>
+          )}
+        </>
       )}
-      {storageReady && (
+      {conFoto && (
         <>
           <label className="pdp-custom-foto">
             <input

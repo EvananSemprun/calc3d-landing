@@ -239,6 +239,8 @@ describe('adapt: personalización obligatoria', () => {
   });
 
   it('una API que todavía no los manda deja todo opcional', () => {
-    expect(adapt(base)).toMatchObject({ customRequired: false, customHint: null });
+    // Con la API anterior (sin estos datos) la tienda se comporta como siempre.
+    expect(adapt(base)).toMatchObject({ customRequired: false, customHint: null, customFields: [], customPhoto: true });
+    expect(adapt({ ...base, customPhoto: false }).customPhoto).toBe(false);
   });
 });

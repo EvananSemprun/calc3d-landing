@@ -1192,9 +1192,22 @@ partir el producto en dos (sin código, pero le cambia el catálogo y las URLs).
   nombres, manda la regla de los nombres.
   - El aviso sale **al intentar agregar**, junto al cuadro y con el foco puesto ahí; el
     botón queda encendido (en los nombres, en cambio, se apaga).
-  - ⚠️ **El cajón la vuelve a preguntar al abrir**, en una petición y solo si hay renglones
-    sin nota: un carrito guardado antes de marcar la casilla no lo sabe. Mientras pregunta
+  - ⚠️ **El cajón la vuelve a preguntar al abrir**, en una petición y siempre que haya
+    renglones: un carrito guardado antes de marcar la casilla no lo sabe. Mientras pregunta
     no hay botón de WhatsApp; si el catálogo no contesta, vale lo guardado.
+- **Campos propios por producto (2026-12-25), en lugar del cuadro.** Llegan en
+  `customFields`; sin ellos todo sigue igual. Con ellos no cuentan ni la nota obligatoria ni
+  los nombres.
+  - `lib/campos.ts` es la COPIA de `shared/calc/campos-personalizacion.ts` (la tienda no
+    consume `shared`). Tocar una es tocar las dos.
+  - `filasDeCampos` junta de a dos: dos listas seguidas o dos textos de hasta 3 letras.
+  - ⚠️ **El carrito guardado se compara con el catálogo de HOY** (`alDia` en `Carrito.tsx`).
+    La clave de cada renglón es la del GUARDADO: con la del corregido, «Quitar» no lo
+    encuentra.
+  - **«Completar datos»** (`lib/completar.ts`) abre la ficha con `#completar` y reemplaza ese
+    renglón. Cuál es viaja en `sessionStorage`, no en la dirección: lleva datos del cliente.
+- **La foto es por producto (`customPhoto`) y llega como ENLACE en el mensaje.** Un renglón
+  viejo, sin enlace, conserva «(te mando la foto por aquí)».
 - **El campo de personalización deja de ser «(opcional)»** cuando lo elegido pide nombres:
   pasa a «Escribe los nombres, uno por línea», bloquea el botón de agregar y avisa si se
   escriben más de los que se pagaron (`problemaDeNombres`). Cuántos se pagaron sale de la

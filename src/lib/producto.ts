@@ -1,5 +1,6 @@
 // Contrato de la API pública de la tienda (`/public/store/*`) y la forma que usa
 // la vitrina. `adapt()` es el único puente entre las dos. Pura: sin DOM.
+import type { CampoApi } from './campos';
 import type { TramoPrecio } from './precio';
 
 /* ---------- Lo que entrega la API ---------- */
@@ -63,6 +64,10 @@ export interface ProductoApi {
   customRequired?: boolean;
   /** Ejemplo para el cuadro de personalización; null = el genérico. */
   customHint?: string | null;
+  /** Campos que reemplazan al cuadro único. */
+  customFields?: CampoApi[];
+  /** El cliente puede agregar una foto. */
+  customPhoto?: boolean;
   requiresOptions?: boolean;
   specs?: EspecificacionApi[];
   leadTimeDays?: number | null;
@@ -106,6 +111,9 @@ export interface ProductoVitrina {
   customRequired: boolean;
   /** Ejemplo para el cuadro de personalización; null = el genérico. */
   customHint: string | null;
+  /** Campos que reemplazan al cuadro único; [] = el cuadro. */
+  customFields: CampoApi[];
+  customPhoto: boolean;
   requiresOptions: boolean;
   specs: EspecificacionApi[];
   /** "5 días"; null si el negocio no cargó el plazo. */
@@ -184,6 +192,8 @@ export function adapt(p: ProductoApi): ProductoVitrina {
     custom: !!p.custom,
     customRequired: !!p.customRequired,
     customHint: p.customHint || null,
+    customFields: p.customFields ?? [],
+    customPhoto: p.customPhoto ?? true,
     requiresOptions: !!p.requiresOptions,
     specs: p.specs ?? [],
     ship: p.leadTimeDays != null ? `${p.leadTimeDays} días` : null,

@@ -9,6 +9,7 @@
 // Todo recibe el almacenamiento como parámetro (por defecto, localStorage): así las
 // pruebas corren en node con uno de mentira, y en el servidor (SSR) no revienta.
 
+import type { DatoDeCampo } from './campos';
 import type { TramoPrecio } from './precio';
 import type { FotoApi } from './producto';
 import { MAX_CANTIDAD, acotarCantidad } from './cantidad';
@@ -43,6 +44,10 @@ export interface ItemCarrito {
    *  vuelve a preguntar al abrir, y el servidor lo valida por su cuenta. */
   notaObligatoria?: boolean;
   customImageKey?: string;
+  /** Dirección pública de la foto: es como llega al taller, dentro del mensaje. */
+  customImageUrl?: string;
+  /** Los campos propios del producto, con el nombre que tenían al agregar. */
+  campos?: DatoDeCampo[];
   /** Con más de una unidad y nombres: `true` = los MISMOS nombres para todas. Sin esto el
    *  pedido no dice si los nombres son para las N piezas o para una (pedido real del
    *  2026-11-12: «3 × árbol» con un solo nombre). `undefined` = nadie lo aclaró. */
@@ -54,6 +59,8 @@ export interface ItemCarrito {
   imagen?: FotoApi | null;
   priceTiers?: TramoPrecio[];
   minQty?: number;
+  /** Nombres de los campos que HOY faltan. Lo calcula el cajón al abrir; NO se guarda. */
+  faltan?: string[];
 }
 
 export interface EntradaCarrito {
@@ -71,6 +78,10 @@ export interface EntradaCarrito {
    *  vuelve a preguntar al abrir, y el servidor lo valida por su cuenta. */
   notaObligatoria?: boolean;
   customImageKey?: string;
+  /** Dirección pública de la foto: es como llega al taller, dentro del mensaje. */
+  customImageUrl?: string;
+  /** Los campos propios del producto, con el nombre que tenían al agregar. */
+  campos?: DatoDeCampo[];
   mismosNombres?: boolean;
   nombre?: string;
   imagen?: FotoApi | null;
@@ -93,6 +104,7 @@ export function claveDeItem(
   opts: Record<string, string> | undefined,
   note?: string,
   imageKey?: string,
+  campos?: DatoDeCampo[],
 ): string {
   const partes = Object.keys(opts ?? {})
     .sort()
@@ -101,11 +113,20 @@ export function claveDeItem(
   // renglones distintos (si no, el segundo pisaría la nota del primero).
   if (note) partes.push(`nota=${note}`);
   if (imageKey) partes.push(`foto=${imageKey}`);
+  // Por id y como JSON: renombrar un campo no parte el renglón, y un texto con «|» o «=»
+  // no puede hacerse pasar por otro dato.
+  if (campos?.length) partes.push(`campos=${JSON.stringify(campos.map((c) => [c.id, c.valor]))}`);
   return partes.length ? `${id}|${partes.join('|')}` : id;
 }
 
-function claveDe(i: ItemCarrito): string {
-  return claveDeItem(i.id, i.opts, i.customNote, i.customImageKey);
+export function claveDe(i: Pick<ItemCarrito, 'id' | 'opts' | 'customNote' | 'customImageKey' | 'campos'>): string {
+  return claveDeItem(i.id, i.opts, i.customNote, i.customImageKey, i.campos);
+}
+
+function esDato(d: unknown): d is DatoDeCampo {
+  if (typeof d !== 'object' || d === null) return false;
+  const { id, campo, valor } = d as Record<string, unknown>;
+  return [id, campo, valor].every((t) => typeof t === 'string' && t !== '');
 }
 
 const esFinito = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
@@ -141,6 +162,13 @@ function sanearRenglon(crudo: unknown): ItemCarrito | null {
   if (typeof r.customNote === 'string' && r.customNote) item.customNote = r.customNote;
   if (r.notaObligatoria === true) item.notaObligatoria = true;
   if (typeof r.customImageKey === 'string' && r.customImageKey) item.customImageKey = r.customImageKey;
+  if (typeof r.customImageUrl === 'string' && /^https?:\/\//i.test(r.customImageUrl)) {
+    item.customImageUrl = r.customImageUrl;
+  }
+  if (Array.isArray(r.campos)) {
+    const campos = r.campos.filter(esDato).map(({ id, campo, valor }) => ({ id, campo, valor }));
+    if (campos.length) item.campos = campos;
+  }
   if (typeof r.mismosNombres === 'boolean') item.mismosNombres = r.mismosNombres;
   if (typeof r.nombre === 'string' && r.nombre) item.nombre = r.nombre;
   if (typeof r.imagen === 'object' && r.imagen !== null) item.imagen = r.imagen as FotoApi;
@@ -171,6 +199,37 @@ export function escribir(items: ItemCarrito[], almacen: Almacen | null = almacen
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('cart:change'));
 }
 
+/** El renglón que nace de lo elegido en la ficha. */
+function renglonDe(entrada: EntradaCarrito): ItemCarrito {
+  const nuevo: ItemCarrito = {
+    id: entrada.id,
+    qty: acotarCantidad(entrada.qty, entrada.minQty ?? 1),
+    opts: entrada.opts ?? {},
+    unit: entrada.unit,
+  };
+  // Solo si suma: un recargo en 0 es el default y no hace falta guardarlo.
+  if (entrada.recargo) nuevo.recargo = entrada.recargo;
+  if (entrada.customNote) nuevo.customNote = entrada.customNote;
+  if (entrada.notaObligatoria) nuevo.notaObligatoria = true;
+  if (entrada.customImageKey) nuevo.customImageKey = entrada.customImageKey;
+  if (entrada.customImageUrl) nuevo.customImageUrl = entrada.customImageUrl;
+  if (entrada.campos?.length) nuevo.campos = entrada.campos;
+  if (entrada.mismosNombres !== undefined) nuevo.mismosNombres = entrada.mismosNombres;
+  if (entrada.nombre) nuevo.nombre = entrada.nombre;
+  if (entrada.imagen) nuevo.imagen = entrada.imagen;
+  if (entrada.priceTiers && entrada.priceTiers.length) nuevo.priceTiers = entrada.priceTiers;
+  if (entrada.minQty) nuevo.minQty = entrada.minQty;
+  return nuevo;
+}
+
+/** Suma `qty` a un renglón que ya estaba, acotado: dos de 600 no pueden sumar 1.200. */
+function sumarA(existente: ItemCarrito, qty: number): void {
+  existente.qty = acotarCantidad(existente.qty + qty, existente.minQty ?? 1);
+  // Misma clave = misma nota: agregar otra vez con los MISMOS nombres es decir, sin
+  // ambigüedad, que valen para todas.
+  if (existente.customNote) existente.mismosNombres = true;
+}
+
 /**
  * Agrega al pedido. Dos renglones del mismo producto con opciones (o personalización)
  * distintas son cosas distintas, así que se agrupa por producto + opciones: si ya
@@ -180,34 +239,34 @@ export function agregar(
   entrada: EntradaCarrito,
   almacen: Almacen | null = almacenPorDefecto(),
 ): ItemCarrito[] {
-  const opts = entrada.opts ?? {};
-  const clave = claveDeItem(entrada.id, opts, entrada.customNote, entrada.customImageKey);
+  const nuevo = renglonDe(entrada);
   const items = leer(almacen);
-  const existente = items.find((i) => claveDe(i) === clave);
-  if (existente) {
-    // Acotado: dos agregados de 600 no pueden sumar 1.200 aunque cada uno sea válido.
-    existente.qty = acotarCantidad(existente.qty + entrada.qty, existente.minQty ?? 1);
-    // Misma clave = misma nota: agregar otra vez con los MISMOS nombres es decir, sin
-    // ambigüedad, que valen para todas.
-    if (existente.customNote) existente.mismosNombres = true;
+  const existente = items.find((i) => claveDe(i) === claveDe(nuevo));
+  if (existente) sumarA(existente, entrada.qty);
+  else items.push(nuevo);
+  escribir(items, almacen);
+  return items;
+}
+
+/**
+ * Cambia el renglón `clave` por lo elegido ahora, en su mismo lugar. Si queda igual a otro
+ * se juntan, y si ya no está (se quitó en otra pestaña) se agrega: no se pierde lo escrito.
+ */
+export function reemplazar(
+  clave: string,
+  entrada: EntradaCarrito,
+  almacen: Almacen | null = almacenPorDefecto(),
+): ItemCarrito[] {
+  const items = leer(almacen);
+  const pos = items.findIndex((i) => claveDe(i) === clave);
+  if (pos === -1) return agregar(entrada, almacen);
+  const nuevo = renglonDe(entrada);
+  const igual = items.find((i, n) => n !== pos && claveDe(i) === claveDe(nuevo));
+  if (igual) {
+    sumarA(igual, entrada.qty);
+    items.splice(pos, 1);
   } else {
-    const nuevo: ItemCarrito = {
-      id: entrada.id,
-      qty: acotarCantidad(entrada.qty, entrada.minQty ?? 1),
-      opts,
-      unit: entrada.unit,
-    };
-    // Solo si suma: un recargo en 0 es el default y no hace falta guardarlo.
-    if (entrada.recargo) nuevo.recargo = entrada.recargo;
-    if (entrada.customNote) nuevo.customNote = entrada.customNote;
-    if (entrada.notaObligatoria) nuevo.notaObligatoria = true;
-    if (entrada.customImageKey) nuevo.customImageKey = entrada.customImageKey;
-    if (entrada.mismosNombres !== undefined) nuevo.mismosNombres = entrada.mismosNombres;
-    if (entrada.nombre) nuevo.nombre = entrada.nombre;
-    if (entrada.imagen) nuevo.imagen = entrada.imagen;
-    if (entrada.priceTiers && entrada.priceTiers.length) nuevo.priceTiers = entrada.priceTiers;
-    if (entrada.minQty) nuevo.minQty = entrada.minQty;
-    items.push(nuevo);
+    items[pos] = nuevo;
   }
   escribir(items, almacen);
   return items;

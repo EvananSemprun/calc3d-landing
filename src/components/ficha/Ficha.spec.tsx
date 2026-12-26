@@ -11,12 +11,20 @@
  * tramos que BAJAN el precio a partir de 10 unidades, así el test cubre el caso tibio
  * —sumar dentro del mismo tramo— y el que cruza al siguiente.
  */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toaster, toast } from 'sonner';
 import Ficha from './Ficha';
 import type { InfoApi } from '@/lib/api';
+import type { CampoApi } from '@/lib/campos';
+import { claveDe, leer } from '@/lib/carrito';
+import { pedirUrlDeFoto } from '@/lib/subir-foto';
 import type { ProductoVitrina } from '@/lib/producto';
+
+vi.mock('@/lib/subir-foto', async () => ({
+  ...(await vi.importActual<typeof import('@/lib/subir-foto')>('@/lib/subir-foto')),
+  pedirUrlDeFoto: vi.fn(),
+}));
 
 const info: InfoApi = {
   businessName: 'Banano Lab',
@@ -50,6 +58,8 @@ const producto = (extra: Partial<ProductoVitrina> = {}): ProductoVitrina => ({
   custom: false,
   customRequired: false,
   customHint: null,
+  customFields: [],
+  customPhoto: true,
   requiresOptions: false,
   specs: [],
   ship: '2 días',
@@ -548,5 +558,170 @@ describe('Ficha — personalización obligatoria', () => {
     expect(screen.getByLabelText('Escribe los nombres, uno por línea')).toBeTruthy();
     expect(screen.queryByLabelText('Personalización')).toBeNull();
     expect((agregarBtn() as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('Ficha — campos de personalización y foto', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    history.replaceState(history.state, '', '/');
+    vi.mocked(pedirUrlDeFoto).mockReset().mockResolvedValue({ key: 'k', url: 'https://fotos/x.png' });
+  });
+
+  const c = (over: Partial<CampoApi> & { id: string; label: string }): CampoApi => ({
+    type: 'TEXT', maxLength: 24, options: [], hint: null, required: true, onlyFor: null, ...over,
+  });
+  const LLAVEROS = producto({
+    id: 'par',
+    name: 'Par de llaveros',
+    price: 3,
+    priceTiers: [],
+    custom: true,
+    customRequired: true,
+    optionGroups: [
+      { name: 'Modelo', required: true, options: [{ value: 'Gatitos' }, { value: 'Canción', priceDeltaUsd: 2 }] },
+    ],
+    customFields: [
+      c({ id: 'ini', label: 'Inicial', maxLength: 1, hint: 'Ej.: Y' }),
+      c({ id: 'c1', label: 'Color 1', type: 'LIST', maxLength: null, options: ['Rojo', 'Blanco'] }),
+      c({ id: 'url', label: 'Enlace de la canción', type: 'LINK', maxLength: null, onlyFor: { group: 'Modelo', value: 'Canción' } }),
+    ],
+  });
+  const conFotos = { ...info, storageReady: true };
+  const montar = (p = LLAVEROS, i: InfoApi = info) => render(<Ficha producto={p} info={i} />);
+  const escribir = (etiqueta: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(etiqueta), { target: { value } });
+  const enviar = () => fireEvent.click(screen.getByRole('button', { name: /Agregar al pedido|Guardar en el pedido/ }));
+  const guardado = () => JSON.parse(localStorage.getItem('bl_cart_v1') ?? '[]');
+
+  it('muestra los campos EN LUGAR del cuadro único', () => {
+    montar();
+    expect(screen.queryByLabelText('Personalización')).toBeNull();
+    expect((screen.getByLabelText('Inicial') as HTMLInputElement).placeholder).toBe('Ej.: Y');
+    expect(screen.queryByText(/^(Falta|Escribe|Elige «)/)).toBeNull();
+  });
+
+  it('si faltan, no agrega: avisa junto a cada campo y lleva el foco al primero', () => {
+    montar();
+    enviar();
+    expect(guardado()).toEqual([]);
+    for (const etiqueta of ['Inicial', 'Color 1']) {
+      const campo = screen.getByLabelText(etiqueta);
+      expect(campo).toHaveAttribute('aria-invalid', 'true');
+      expect(document.getElementById(campo.getAttribute('aria-describedby') ?? '')?.textContent).toContain(etiqueta);
+    }
+    expect(document.activeElement).toBe(screen.getByLabelText('Inicial'));
+    escribir('Inicial', 'Y');
+    expect(screen.getByLabelText('Inicial')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('completo, agrega cada dato con su nombre y deja los campos limpios', () => {
+    montar();
+    escribir('Inicial', 'YJ');
+    expect((screen.getByLabelText('Inicial') as HTMLInputElement).value).toBe('Y');
+    escribir('Color 1', 'Rojo');
+    enviar();
+    expect(guardado()[0].campos).toEqual([
+      { id: 'ini', campo: 'Inicial', valor: 'Y' },
+      { id: 'c1', campo: 'Color 1', valor: 'Rojo' },
+    ]);
+    expect(guardado()[0]).not.toHaveProperty('customNote');
+    expect((screen.getByLabelText('Inicial') as HTMLInputElement).value).toBe('');
+  });
+
+  it('el enlace se pide solo con «Canción», y al cambiar de modelo no se cuela', () => {
+    montar();
+    escribir('Inicial', 'Y');
+    escribir('Color 1', 'Rojo');
+    expect(screen.queryByLabelText('Enlace de la canción')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Canción/ }));
+    enviar();
+    expect(guardado()).toEqual([]);
+    escribir('Enlace de la canción', 'open.spotify.com/track/1');
+    fireEvent.click(screen.getByRole('button', { name: /Gatitos/ }));
+    enviar();
+    expect(guardado()[0].campos.map((d: { id: string }) => d.id)).toEqual(['ini', 'c1']);
+  });
+
+  it('un producto que pide nombres y tiene campos usa los campos, y no queda bloqueado', () => {
+    montar({ ...LLAVEROS, optionGroups: [{ name: 'Nombres', required: true, options: [{ value: 'Hasta 6 nombres' }] }] });
+    escribir('Inicial', 'Y');
+    escribir('Color 1', 'Rojo');
+    enviar();
+    expect(guardado()).toHaveLength(1);
+  });
+
+  describe('foto', () => {
+    const boton = () => screen.queryByText('Agregar una foto');
+    it('encendida se ofrece, con campos y sin campos; apagada no', () => {
+      const { unmount } = montar(LLAVEROS, conFotos);
+      expect(boton()).toBeTruthy();
+      unmount();
+      const otra = montar({ ...LLAVEROS, customFields: [] }, conFotos);
+      expect(boton()).toBeTruthy();
+      otra.unmount();
+      montar({ ...LLAVEROS, customPhoto: false }, conFotos);
+      expect(boton()).toBeNull();
+    });
+
+    it('se sube diciendo de qué producto es, y el enlace queda en el pedido', async () => {
+      URL.createObjectURL = vi.fn(() => 'blob:x');
+      URL.revokeObjectURL = vi.fn();
+      montar({ ...LLAVEROS, customFields: [], customRequired: false }, conFotos);
+      const archivo = new File(['x'], 'x.png', { type: 'image/png' });
+      fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [archivo] } });
+      enviar();
+      await waitFor(() => expect(guardado()).toHaveLength(1));
+      expect(pedirUrlDeFoto).toHaveBeenCalledWith(archivo, 'par');
+      expect(guardado()[0]).toMatchObject({ customImageKey: 'k', customImageUrl: 'https://fotos/x.png' });
+    });
+  });
+
+  describe('completar una línea del carrito', () => {
+    const VIEJA = { id: 'par', qty: 2, opts: { Modelo: 'Canción' }, unit: 5, customNote: 'rojo, Perfect', nombre: 'Par' };
+    const abrirPara = (item: Record<string, unknown>) => {
+      localStorage.setItem('bl_cart_v1', JSON.stringify([item]));
+      sessionStorage.setItem('bl_completar', JSON.stringify({ id: 'par', clave: claveDe(leer()[0]) }));
+      history.replaceState(history.state, '', '/producto/par/#completar');
+    };
+
+    it('abre con lo elegido y la nota anterior a la vista, y al guardar reemplaza la línea', () => {
+      abrirPara(VIEJA);
+      montar();
+      expect(screen.getByText(/rojo, Perfect/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Canción/ })).toHaveAttribute('aria-pressed', 'true');
+      escribir('Inicial', 'Y');
+      escribir('Color 1', 'Rojo');
+      escribir('Enlace de la canción', 'https://youtu.be/x');
+      enviar();
+      expect(guardado()).toHaveLength(1);
+      expect(guardado()[0]).toMatchObject({ qty: 2, opts: { Modelo: 'Canción' } });
+      expect(guardado()[0]).not.toHaveProperty('customNote');
+      expect(location.hash).toBe('');
+      expect(screen.queryByText(/rojo, Perfect/)).toBeNull();
+    });
+
+    it('baja sola hasta los datos: arriba de todo está la foto y en el teléfono no se ven', () => {
+      const bajar = vi.fn();
+      Element.prototype.scrollIntoView = bajar;
+      abrirPara(VIEJA);
+      montar();
+      expect(bajar.mock.contexts[0]).toHaveClass('pdp-completar');
+    });
+
+    it('conserva los datos que siguen valiendo', () => {
+      abrirPara({ ...VIEJA, customNote: undefined, campos: [{ id: 'ini', campo: 'Inicial', valor: 'Y' }, { id: 'c1', campo: 'Color 1', valor: 'Verde' }] });
+      montar();
+      expect((screen.getByLabelText('Inicial') as HTMLInputElement).value).toBe('Y');
+      expect((screen.getByLabelText('Color 1') as HTMLSelectElement).value).toBe('');
+    });
+
+    it('entrar normal a la ficha no toca el carrito viejo', () => {
+      abrirPara(VIEJA);
+      history.replaceState(history.state, '', '/producto/par/');
+      montar();
+      expect(screen.queryByText(/rojo, Perfect/)).toBeNull();
+    });
   });
 });
