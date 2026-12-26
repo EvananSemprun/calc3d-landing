@@ -63,6 +63,10 @@ describe('filasDeCampos', () => {
   it('Nuestro Infinito: iniciales juntas y colores juntos', () => {
     expect(filas([IZQ, DER, CENTRO, COLOR, COLOR2])).toEqual([['izq', 'der'], ['centro'], ['color', 'color2']]);
   });
+  it('un campo de color ocupa la fila entera: sus muestras no caben en media', () => {
+    const conTono = { ...COLOR, swatches: { Rojo: '#c62828' } };
+    expect(filas([conTono, { ...conTono, id: 'c2' }, COLOR])).toEqual([['color'], ['c2'], ['color']]);
+  });
   it('tres listas: dos y una; un texto largo nunca se comparte', () => {
     expect(filas([COLOR, COLOR2, { ...COLOR, id: 'c3' }])).toEqual([['color', 'color2'], ['c3']]);
     expect(filas([IZQ, COLOR, CENTRO, { ...CENTRO, id: 'x' }])).toEqual([['izq'], ['color'], ['centro'], ['x']]);

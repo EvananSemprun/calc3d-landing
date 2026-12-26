@@ -652,6 +652,63 @@ describe('Ficha — campos de personalización y foto', () => {
     expect(guardado()).toHaveLength(1);
   });
 
+  describe('campos de color', () => {
+    const VARIOS = ['Rojo', 'Azul', 'Verde', 'Gris', 'Rosado', 'Dorado', 'Negro', 'Blanco', 'Galaxia'];
+    const conColor = (options: string[], over: Partial<CampoApi> = {}) => ({
+      ...LLAVEROS,
+      customFields: [
+        c({ id: 'c1', label: 'Color 1', type: 'LIST', maxLength: null, options, swatches: { Rojo: '#c62828' }, ...over }),
+      ],
+    });
+
+    it('se elige por la muestra y guarda LO MISMO que la lista', () => {
+      montar(conColor(['Rojo', 'Blanco']));
+      fireEvent.click(screen.getByRole('radio', { name: 'Rojo' }));
+      expect(screen.getByRole('radio', { name: 'Rojo' })).toBeChecked();
+      expect(screen.getByText(': Rojo')).toBeInTheDocument();
+      enviar();
+      expect(guardado()[0].campos).toEqual([{ id: 'c1', campo: 'Color 1', valor: 'Rojo' }]);
+    });
+
+    it.each([
+      [8, 'pdp-opts'],
+      [9, 'pdp-colores'],
+    ])('con %i colores usa .%s', (n, clase) => {
+      montar(conColor(VARIOS.slice(0, n)));
+      expect(screen.getByRole('radiogroup', { name: 'Color 1' })).toHaveClass(clase);
+      expect(screen.getAllByRole('radio')).toHaveLength(n);
+    });
+
+    it('un color sin tono se ve con su nombre y se puede elegir', () => {
+      montar(conColor(VARIOS));
+      const opcion = screen.getByText('Galaxia').closest('label')!;
+      expect(opcion.querySelector('i')).toBeNull();
+      fireEvent.click(opcion);
+      expect(screen.getByRole('radio', { name: 'Galaxia' })).toBeChecked();
+    });
+
+    it('sin elegir avisa y lleva el foco a ESE campo, aunque antes haya otro de color', () => {
+      const p = conColor(['Rojo', 'Blanco']);
+      p.customFields.push({ ...p.customFields[0], id: 'c2', label: 'Color 2' });
+      montar(p);
+      fireEvent.click(screen.getAllByRole('radio', { name: 'Rojo' })[0]);
+      enviar();
+      expect(guardado()).toEqual([]);
+      const segundo = screen.getByRole('radiogroup', { name: 'Color 2' });
+      expect(segundo).toHaveAttribute('aria-invalid', 'true');
+      expect(segundo).toContainElement(document.activeElement as HTMLElement);
+      expect(screen.getByText('Elige «Color 2».')).toBeInTheDocument();
+    });
+
+    it('uno opcional se puede volver a dejar vacío', () => {
+      montar(conColor(['Rojo', 'Blanco'], { required: false }));
+      const rojo = screen.getByRole('radio', { name: 'Rojo' });
+      fireEvent.click(rojo);
+      fireEvent.click(rojo);
+      expect(rojo).not.toBeChecked();
+    });
+  });
+
   describe('foto', () => {
     const boton = () => screen.queryByText('Agregar una foto');
     it('encendida se ofrece, con campos y sin campos; apagada no', () => {

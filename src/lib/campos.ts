@@ -12,6 +12,8 @@ export interface CampoApi {
   type: 'TEXT' | 'LINK' | 'LIST';
   maxLength: number | null;
   options: string[];
+  /** Solo LIST: el tono de cada opción. Que venga es lo que la hace un campo de color. */
+  swatches?: Record<string, string>;
   hint: string | null;
   required: boolean;
   /** Se pide solo con esta opción elegida; null = siempre. */
@@ -95,10 +97,11 @@ export function revisarCampos(
 
 const comparteFila = (a: CampoApi, b: CampoApi) => {
   const esInicial = (c: CampoApi) => c.type === 'TEXT' && (c.maxLength ?? 0) <= LARGO_DE_INICIAL;
-  return (a.type === 'LIST' && b.type === 'LIST') || (esInicial(a) && esInicial(b));
+  const esLista = (c: CampoApi) => c.type === 'LIST' && !c.swatches;
+  return (esLista(a) && esLista(b)) || (esInicial(a) && esInicial(b));
 };
 
-/** De a dos por fila cuando son dos listas o dos iniciales seguidas; el resto, solo. */
+/** De a dos por fila cuando son dos listas (las de color ocupan la fila entera) o dos iniciales seguidas; el resto, solo. */
 export function filasDeCampos(campos: CampoApi[]): CampoApi[][] {
   const filas: CampoApi[][] = [];
   for (const c of campos) {

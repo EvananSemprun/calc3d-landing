@@ -2,6 +2,7 @@
 // intentar agregar y no antes: un formulario que regaña recién abierto se lee como roto.
 import { useId, type Ref } from 'react';
 import { filasDeCampos, limitarTexto, type CampoApi } from '@/lib/campos';
+import SelectorDeColor from './SelectorDeColor';
 
 interface Props {
   /** Solo los que se piden con lo elegido. */
@@ -32,10 +33,19 @@ export default function CamposDePersonalizacion({ campos, valores, onCambiar, er
     return (
       <div className="pdp-campo" key={c.id}>
         <div className="pdp-campo-nombre">
-          <label htmlFor={id}>{c.label}</label>
+          {c.swatches ? <span id={`${id}-nombre`}>{c.label}</span> : <label htmlFor={id}>{c.label}</label>}
           {!c.required && <span className="dim"> (opcional)</span>}
+          {c.swatches && (valores[c.id] || c.hint) && <span className="dim">: {valores[c.id] || c.hint}</span>}
         </div>
-        {c.type === 'LIST' ? (
+        {c.swatches ? (
+          <SelectorDeColor
+            campo={c}
+            id={id}
+            valor={valores[c.id] ?? ''}
+            error={error}
+            onCambiar={(v) => onCambiar(c.id, v)}
+          />
+        ) : c.type === 'LIST' ? (
           <select {...comunes} onChange={(e) => onCambiar(c.id, e.target.value)}>
             <option value="">{c.hint || 'Elige…'}</option>
             {c.options.map((o) => (

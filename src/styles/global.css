@@ -1147,8 +1147,43 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     height: 14px;
     border-radius: 50%;
     display: inline-block;
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    /* Este borde es lo que separa el negro del fondo. */
+    border: 1px solid rgba(255, 255, 255, 0.4);
   }
+  .pdp-opt:has(:focus-visible), .pdp-color:has(:focus-visible) { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+  /* Un campo de color con más de 8: círculos con el nombre debajo, 6 por fila. */
+  .pdp-colores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 2px; max-width: 460px; }
+  @media (max-width: 380px) { .pdp-colores { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  /* Contienen a su radio oculto: suelto, al enfocarlo la página saltaba. */
+  .pdp-opt, .pdp-color { position: relative; }
+  .pdp-color {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    padding-block: 4px;
+    border-radius: 10px;
+    color: var(--text-dim);
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+  }
+  .pdp-color i {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+  }
+  .pdp-color span { overflow-wrap: anywhere; }
+  .pdp-color:hover { color: var(--text); }
+  /* Sin negrita: a 390 px «Vinotinto» en negrita no entra en su columna. */
+  .pdp-color.on { color: var(--yellow); }
+  .pdp-color.on i { box-shadow: 0 0 0 3px var(--ink-900), 0 0 0 5px var(--yellow); }
+  /* Sin tono no hay círculo: el borde del elegido va en el nombre. */
+  .pdp-color.on:not(:has(i)) { outline: 2px solid var(--yellow); }
 
   .pdp-tiers { width: 100%; border-collapse: collapse; }
   .pdp-tiers th, .pdp-tiers td {

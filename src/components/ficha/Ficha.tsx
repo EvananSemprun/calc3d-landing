@@ -200,8 +200,9 @@ export default function Ficha({ producto: p, info }: Props) {
     if (primeroConError !== -1) {
       setIntentoSinDatos(true);
       cajaDeCampos.current
-        ?.querySelectorAll<HTMLElement>('input, select')
-        [primeroConError]?.focus();
+        ?.querySelectorAll('.pdp-campo')
+        [primeroConError]?.querySelector<HTMLElement>('input, select')
+        ?.focus();
       return;
     }
     const extra: Pick<
