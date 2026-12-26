@@ -9,7 +9,7 @@ import Buscador from './Buscador';
 import { adapt } from '@/lib/producto';
 
 vi.mock('astro:transitions/client', () => ({ navigate: vi.fn() }));
-const vivo = vi.hoisted(() => ({ productosEnVivo: vi.fn() }));
+const vivo = vi.hoisted(() => ({ productosEnVivo: vi.fn(), infoEnVivo: vi.fn(() => Promise.reject(new Error('sin info'))) }));
 vi.mock('@/lib/tienda-vivo', () => vivo);
 
 const prod = (slug: string, name: string) => adapt({ slug, name, priceUsd: 5, minQty: 1 });

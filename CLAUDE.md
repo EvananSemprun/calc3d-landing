@@ -1705,6 +1705,13 @@ falta. Sin banners, el hero (`.hero-marca`) lleva la mascota apoyada abajo y dos
   `:has(> section)`), no con una clase por sección: Flash Sale y Trabajos van y vienen.
 - **Categorías:** 6 como máximo y «Ver las N categorías». Con 10 o con 100 mide lo mismo.
 
+### La lupa del encabezado (2026-12-26)
+
+`catalogo/Lupa.tsx` abre el MISMO `Buscador` de la portada en un panel arriba de todo (no hay
+otro buscador: un cambio en `lib/indice-busqueda.ts` vale para los dos). Usa `usePanelAbierto`,
+el mismo control del carrito, que enfoca lo primero del panel: por eso el campo va antes que
+la X. Sin resultados, `Buscador` ofrece pedir la pieza por WhatsApp con lo que se escribió.
+
 ## Marca (fuente de verdad del CSS en `src/styles`)
 Navy + amarillo, Poppins, oscuro siempre (`<html class="dark">`). Paleta en
 `src/lib/tokens.css` (`--ink-900 #000814`, `--ink-700 #001D3D`, `--ink-600 #003566`,

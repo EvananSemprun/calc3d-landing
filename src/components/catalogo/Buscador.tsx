@@ -9,12 +9,32 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { navigate } from 'astro:transitions/client';
 import { Input } from '@/components/ui/input';
 import { buscar, indiceDeBusqueda, type EntradaBusqueda } from '@/lib/indice-busqueda';
+import type { InfoApi } from '@/lib/api';
 import { rutaFicha } from '@/lib/producto';
-import { productosEnVivo } from '@/lib/tienda-vivo';
+import { mensajeConsulta } from '@/lib/pedido';
+import { telefonoInternacional, urlWhatsapp } from '@/lib/telefono';
+import { infoEnVivo, productosEnVivo } from '@/lib/tienda-vivo';
+
+/** El desplegable, con resultados o con un aviso. */
+const CAJA = 'absolute inset-x-0 top-full z-30 mt-2 rounded-md border border-border bg-popover shadow-lg';
 
 type Estado = 'sin-pedir' | 'cargando' | 'listo' | 'error';
 
-export default function Buscador() {
+/** Sin resultados: la pieza se puede fabricar igual, así que el camino es pedirla. */
+function enlaceParaPedir(info: InfoApi | null, consulta: string): string | null {
+  if (!info || !telefonoInternacional(info.whatsappPhone)) return null;
+  const pedido = `busqué «${consulta}» en la tienda y no lo encontré. ¿Me lo pueden hacer?`;
+  return urlWhatsapp(info.whatsappPhone, mensajeConsulta(info, pedido, {}));
+}
+
+interface Props {
+  className?: string;
+  /** Al elegir un resultado, antes de ir a su ficha. La lupa cierra su panel. */
+  alElegir?: () => void;
+}
+
+export default function Buscador({ className = '', alElegir }: Props) {
+  const [info, setInfo] = useState<InfoApi | null>(null);
   const [consulta, setConsulta] = useState('');
   const [indice, setIndice] = useState<EntradaBusqueda[]>([]);
   const [estado, setEstado] = useState<Estado>('sin-pedir');
@@ -26,6 +46,8 @@ export default function Buscador() {
   const pedirIndice = () => {
     if (estado !== 'sin-pedir' && estado !== 'error') return;
     setEstado('cargando');
+    // Sin los datos del negocio la búsqueda sirve igual: solo falta el enlace.
+    infoEnVivo().then(setInfo).catch(() => setInfo(null));
     productosEnVivo()
       .then((productos) => {
         setIndice(indiceDeBusqueda(productos));
@@ -44,12 +66,16 @@ export default function Buscador() {
   }, []);
 
   const hayConsulta = consulta.trim().length > 0;
+  const pedir = enlaceParaPedir(info, consulta.trim());
   const resultados = estado === 'listo' ? buscar(indice, consulta) : [];
+
+  const mostrarLista = abierto && resultados.length > 0;
 
   // `navigate` del router, no `window.location.href`: era la única navegación interna
   // que seguía recargando la página entera. Sin router montado hace la carga completa
   // igual, así que no depende de él.
   const irAFicha = (id: string) => {
+    alElegir?.();
     void navigate(rutaFicha(id));
   };
 
@@ -70,17 +96,17 @@ export default function Buscador() {
   };
 
   return (
-    <div ref={raiz} className="relative mx-auto w-full max-w-2xl" role="search">
+    <div ref={raiz} className={`relative mx-auto w-full max-w-2xl ${className}`} role="search">
       <Input
         type="search"
         value={consulta}
         placeholder="¿Qué buscas? Ej.: soporte de celular, llavero…"
         aria-label="Buscar productos"
         role="combobox"
-        aria-expanded={abierto && hayConsulta}
-        aria-controls={abierto && hayConsulta ? idLista : undefined}
+        aria-expanded={mostrarLista}
+        aria-controls={mostrarLista ? idLista : undefined}
         aria-autocomplete="list"
-        aria-activedescendant={abierto && hayConsulta && activo >= 0 ? `${idLista}-${activo}` : undefined}
+        aria-activedescendant={mostrarLista && activo >= 0 ? `${idLista}-${activo}` : undefined}
         autoComplete="off"
         className="h-12 bg-card px-4 text-base"
         onFocus={() => {
@@ -94,26 +120,38 @@ export default function Buscador() {
         }}
         onKeyDown={alTeclear}
       />
-      {abierto && hayConsulta && (
+      {/* Los avisos van FUERA del listbox: adentro no se anuncian y su enlace no cuenta. */}
+      <div role="status">
+        {abierto && hayConsulta && !mostrarLista && (
+          <div className={`${CAJA} px-4 py-3 text-left text-sm text-muted-foreground`}>
+            {estado === 'error' && (
+              <>
+                No pudimos cargar la búsqueda. Prueba desde el <a className="underline" href="/tienda/">catálogo</a>.
+              </>
+            )}
+            {estado === 'cargando' && 'Buscando…'}
+            {estado === 'listo' && (
+              <>
+                No encontramos «{consulta.trim()}».{' '}
+                {pedir ? (
+                  <a className="font-semibold text-primary underline" href={pedir} target="_blank" rel="noopener">
+                    Pide la pieza por WhatsApp
+                  </a>
+                ) : (
+                  <a className="underline" href="/tienda/">Mira el catálogo</a>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {mostrarLista && (
         <ul
           id={idLista}
           role="listbox"
           aria-label="Resultados de la búsqueda"
-          className="absolute inset-x-0 top-full z-30 mt-2 max-h-96 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+          className={`${CAJA} max-h-[min(24rem,55dvh)] overflow-y-auto p-1 text-left text-popover-foreground`}
         >
-          {estado === 'error' && (
-            <li role="presentation" className="px-3 py-2 text-sm text-muted-foreground">
-              No pudimos cargar la búsqueda. Prueba desde el <a className="underline" href="/tienda/">catálogo</a>.
-            </li>
-          )}
-          {estado === 'cargando' && (
-            <li role="presentation" className="px-3 py-2 text-sm text-muted-foreground">Buscando…</li>
-          )}
-          {estado === 'listo' && resultados.length === 0 && (
-            <li role="presentation" className="px-3 py-2 text-sm text-muted-foreground">
-              Nada con «{consulta.trim()}». Prueba con otra palabra o <a className="underline" href="/tienda/">mira el catálogo</a>.
-            </li>
-          )}
           {resultados.map((r, i) => (
             // La navegación va en el propio <li role="option">: un <a> adentro sería un
             // interactivo anidado en una opción. El ratón y el teclado (Enter) llegan al mismo lugar.
