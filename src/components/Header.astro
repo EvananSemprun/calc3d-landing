@@ -24,6 +24,8 @@ interface Props {
 }
 const { texto } = Astro.props;
 const TEXTO_POR_DEFECTO = 'Impresión 3D a pedido en Venezuela — coordina tu pieza por WhatsApp';
+/** En el teléfono, donde el de arriba ocupa dos líneas. */
+const TEXTO_CORTO = 'Fabricación 3D a pedido por WhatsApp';
 
 const ruta = Astro.url.pathname.replace(/\/+$/, '') || '/';
 
@@ -44,7 +46,7 @@ function activo(href: string): boolean {
 
 <div class="topbar">
   <div class="container topbar-inner">
-    <span>🍌 <FranjaEnVivo inicial={texto ?? null} respaldo={TEXTO_POR_DEFECTO} client:load /></span>
+    <span>🍌 <FranjaEnVivo inicial={texto ?? null} respaldo={TEXTO_POR_DEFECTO} corto={TEXTO_CORTO} client:load /></span>
   </div>
 </div>
 <header class="nav">

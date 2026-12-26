@@ -14,12 +14,29 @@ import { useEnVivo } from '@/lib/vivo';
  * hay banner de texto, y es este componente el que decide qué poner en su lugar. Una
  * sola definición del respaldo, para el build y para el refresco.
  */
-export default function FranjaEnVivo({ inicial, respaldo }: { inicial: string | null; respaldo: string }) {
+interface Props {
+  inicial: string | null;
+  respaldo: string;
+  /** El respaldo en pantallas angostas. El texto de un banner no tiene versión corta: si no
+   *  cabe en la línea, se recorta con puntos (`.topbar-inner`). */
+  corto: string;
+}
+
+export default function FranjaEnVivo({ inicial, respaldo, corto }: Props) {
   const { datos } = useEnVivo(inicial, async () => textoDeBanner(await fetchBanners()));
   const texto = datos ?? respaldo;
   // El texto de la franja es un nodo suelto dentro del `<span>` del emoji (`Header.astro`),
   // así que para fundirlo hace falta envolverlo. Prender o apagar el banner de texto desde
   // el panel cruza en vez de saltar; el respaldo cuenta como un valor más (si el dueño
   // apaga el banner, el texto de siempre vuelve cruzando).
-  return <Cruce valor={texto}>{texto}</Cruce>;
+  return (
+    <Cruce valor={texto}>
+      {datos ?? (
+        <>
+          <span className="franja-larga">{respaldo}</span>
+          <span className="franja-corta">{corto}</span>
+        </>
+      )}
+    </Cruce>
+  );
 }

@@ -1542,12 +1542,15 @@ aplicado que **de verdad descuenta**, una insignia `Badge` «**Ahorras 17 %**».
 sigue llegando de la API y sigue en el tipo y en `adapt`: solo no se pinta. Si se quiere
 devolver, el dato está.
 
-**En móvil (≤900 px, una columna) lo pedido va CENTRADO** (insignias, título, categoría,
-precio, unitario, tramos, opciones, personalización, compra y avisos) y **la descripción
-larga (`.pdp-lead`, `.pdp-desc`) queda a la IZQUIERDA** (decisión del dueño: un párrafo
-centrado de varias líneas no se lee). Son reglas del `@media (max-width: 900px)` del bloque
-`.pdp` en `global.css`, no utilidades en el JSX. Es geometría: jsdom no la ve, se mide en
-el navegador.
+**En móvil la ficha va toda a la IZQUIERDA** (2026-12-26; del 26/11 al 26/12 lo pedido iba
+centrado y la descripción no, y se veía desparejo). El esqueleto igual (`esqueleto-mide.spec`).
+
+**Barra de compra (≤900 px)**: precio y «Agregar al pedido» fijos abajo mientras el botón de
+la ficha no está a la vista. Es el MISMO botón (`botonDeAgregar`), no una copia.
+
+**El botón de WhatsApp busca un hueco** (`lib/hueco-libre.ts` + `BotonWhatsapp.astro`): con la
+página quieta sube de a 16 px (hasta 240) hasta no tapar textos ni botones; si no hay lugar se
+esconde hasta el próximo movimiento. Una foto sí se puede tapar.
 
 ## Avisos flotantes: sonner, y sus DOS trampas (2026-11-09)
 

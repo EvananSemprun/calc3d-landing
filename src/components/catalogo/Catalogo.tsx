@@ -226,6 +226,18 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub }: 
   const chips = [{ ruta: RUTA_GENERAL, nombre: 'Todas', activo: cat === null }].concat(
     vivo.raices.map((r) => ({ ruta: rutaDeCategoria(r.slug), nombre: r.nombre, activo: r.slug === cat })),
   );
+  // En el teléfono los chips van en una fila que se desliza: el activo podía quedar afuera y
+  // no se sabía en qué categoría se estaba. ⚠️ Se mueve la FILA, no `scrollIntoView`, que
+  // también movería la página. Se repite si el refresco en vivo cambia los chips.
+  const filaDeChips = useRef<HTMLElement>(null);
+  const nombresDeChips = chips.map((c) => c.nombre).join('|');
+  useEffect(() => {
+    const fila = filaDeChips.current;
+    const chip = fila?.querySelector('[aria-current]');
+    if (!fila || !chip) return;
+    const [f, c] = [fila.getBoundingClientRect(), chip.getBoundingClientRect()];
+    fila.scrollLeft += c.left + c.width / 2 - (f.left + f.width / 2);
+  }, [cat, nombresDeChips]);
   // El refresco puede dejar el listado sin nada. Una grilla vacía muda no dice nada.
   const sinProductos = vivo.indice.length === 0;
   // Nodo vacío al final de la grilla: cuando se acerca a la pantalla, llega otra tanda.
@@ -280,7 +292,7 @@ export default function Catalogo({ productos, indice, raices, info, cat, sub }: 
           </span>
           {/* En ≤560px la fila NO salta de línea: se desliza, sin barra, como el carrusel.
               `aria-labelledby` hace que el lector de pantalla anuncie el rótulo visible. */}
-          <nav className="chip-row" aria-labelledby="rotulo-categorias">
+          <nav ref={filaDeChips} className="chip-row" aria-labelledby="rotulo-categorias">
             {chips.map((c) => (
               <a
                 key={c.ruta}

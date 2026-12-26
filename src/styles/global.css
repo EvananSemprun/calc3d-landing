@@ -1403,34 +1403,6 @@ html[data-bl-navegando] { scroll-behavior: auto; }
 
   @media (max-width: 900px) {
     .pdp { grid-template-columns: 1fr; }
-
-    /* En una columna, lo que se PIDE va centrado (2026-11-26): insignias, título,
-       categoría, precio, unitario, tramos, opciones, personalización, compra y avisos.
-       El centrado de texto se hereda de `.pdp-info`; los flex se centran aparte. */
-    .pdp-info { text-align: center; }
-    .pdp-badges,
-    .pdp-facts,
-    .pdp-opts,
-    .pdp-buy { justify-content: center; }
-    .pdp-tiers th,
-    .pdp-tiers td,
-    .pdp-tiers td.dim { text-align: center; }
-    .pdp-custom-foto,
-    .pdp-custom-preview { align-self: center; }
-    /* El campo ocupa todo el ancho (ya lo hace) y se escribe desde la izquierda. */
-    .pdp-custom textarea { text-align: left; }
-
-    /* ⚠️ La descripción larga queda a la IZQUIERDA (decisión del dueño): un párrafo
-       centrado de varias líneas no se lee. */
-    .pdp-lead,
-    .pdp-desc { text-align: left; }
-
-    /* El esqueleto sigue al texto real: las barras de lo que va centrado se centran para que
-       al llegar la ficha nada salte. Los renglones de la descripción quedan a la izquierda. */
-    .esq-titulo,
-    .esq-hechos,
-    .esq-precio,
-    .esq-unidad { margin-inline: auto; }
   }
 }
 
@@ -1942,7 +1914,9 @@ img[data-fundir][data-cargando] { opacity: 0; }
   background: #25d366;
   color: #04231a;
   box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.75);
-  transition: transform var(--dur-rapida, 120ms) var(--ease, ease);
+  /* `translate` lo mueve `BotonWhatsapp`; `transform` es del hover. */
+  transition: transform var(--dur-rapida, 120ms) var(--ease, ease), translate var(--dur-normal) var(--ease),
+    opacity var(--dur-normal), visibility var(--dur-normal);
 }
 /* ⚠️ Dentro de `hover: hover`, como exige `hover-con-reduce.spec.ts`: en un teléfono un
    `:hover` que mueve se queda PEGADO después de tocar. Lo cazó ese test. */
@@ -2137,3 +2111,35 @@ main:has(.hero-home) > :nth-child(even of :is(section, astro-island:has(> sectio
 .lupa-fila { display: flex; align-items: center; gap: 12px; }
 .lupa-campo { flex: 1; min-width: 0; margin-right: 0; }
 @media (max-width: 760px) { .lupa-campo { margin-left: 0; max-width: none; } }
+
+/* ── La franja de arriba: SIEMPRE una línea ── */
+.topbar-inner > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.franja-corta { display: none; }
+@media (max-width: 560px) {
+  .franja-larga { display: none; }
+  .franja-corta { display: inline; }
+}
+
+/* ── La barra de compra del teléfono ──
+   Precio y «Agregar al pedido» cuando el botón de la ficha no está a la vista. */
+.pdp-barra { display: none; }
+@media (max-width: 900px) {
+  .pdp-barra {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 55;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--ink-800);
+    border-top: 1px solid var(--card-line-strong);
+  }
+  .pdp-barra strong { font-family: var(--font-display); font-size: 20px; line-height: 1.1; color: var(--yellow); }
+  .pdp-barra small { font-size: 12px; font-weight: 400; color: var(--text-dim); }
+  body:has(.pdp-barra) .wa-flotante { bottom: calc(81px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.pdp-barra) .footer { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+}
+/* No había hueco: ver `lib/hueco-libre.ts`. Con el foco puesto se queda. */
+.wa-flotante[data-sin-hueco]:not(:focus-visible) { opacity: 0; visibility: hidden; }

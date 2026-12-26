@@ -808,3 +808,42 @@ describe('la ficha dice que el precio por cantidad se puede combinar (2026-12-26
     expect(screen.queryByText(/Puedes combinar/)).toBeNull();
   });
 });
+
+describe('La barra de compra del teléfono', () => {
+  let avisar: (aLaVista: boolean) => void = () => {};
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: IntersectionObserverCallback) {
+          avisar = (isIntersecting) =>
+            act(() => cb([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const barra = () => screen.queryByRole('region', { name: 'Comprar' });
+
+  it('sale solo cuando el botón de la ficha no está a la vista', () => {
+    render(<Ficha producto={producto()} info={info} />);
+    expect(barra()).toBeNull();
+    avisar(false);
+    expect(barra()).toBeInTheDocument();
+    avisar(true);
+    expect(barra()).toBeNull();
+  });
+
+  it('muestra el total de la cantidad elegida y agrega lo mismo que el botón de la ficha', () => {
+    render(<Ficha producto={producto()} info={info} />);
+    fireEvent.click(mas());
+    avisar(false);
+    const b = barra() as HTMLElement;
+    expect(b).toHaveTextContent('$3.00');
+    fireEvent.click(b.querySelector('button') as HTMLButtonElement);
+    expect(leer().map((i) => [i.id, i.qty])).toEqual([['identificadores-para-lapices', 2]]);
+  });
+});

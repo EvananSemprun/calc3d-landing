@@ -276,6 +276,27 @@ export default function Ficha({ producto: p, info }: Props) {
     });
   };
 
+  // La barra de compra del teléfono sale cuando el botón de la ficha NO está a la vista.
+  const compra = useRef<HTMLDivElement>(null);
+  const [compraALaVista, setCompraALaVista] = useState(true);
+  useEffect(() => {
+    if (!compra.current || typeof IntersectionObserver === 'undefined') return;
+    const o = new IntersectionObserver((e) => setCompraALaVista(e.at(-1)?.isIntersecting ?? true));
+    o.observe(compra.current);
+    return () => o.disconnect();
+  }, []);
+  // Un solo botón, en la ficha y en la barra: dicen y hacen lo mismo.
+  const botonDeAgregar = (
+    <Button
+      type="button"
+      className="h-11 px-6"
+      onClick={agregar}
+      disabled={subiendo || problemaNombres !== null || faltaAclararNombres}
+    >
+      {subiendo ? 'Subiendo foto…' : agregado ? 'Agregado ✓' : completando ? 'Guardar en el pedido' : 'Agregar al pedido'}
+    </Button>
+  );
+
   const insignias = [
     p.badge && (
       <Badge key="badge" {...cruceInsignia}>
@@ -476,18 +497,11 @@ export default function Ficha({ producto: p, info }: Props) {
           />
         )}
 
-        <div className="pdp-buy">
+        <div className="pdp-buy" ref={compra}>
           <Cantidad valor={cantidad} minimo={p.minQty || 1} onCambiar={setCantidad} />
           {/* Sin los nombres la pieza no se puede fabricar, así que el botón no deja
               agregarla: el motivo ya está dicho al lado del campo. */}
-          <Button
-            type="button"
-            className="h-11 px-6"
-            onClick={agregar}
-            disabled={subiendo || problemaNombres !== null || faltaAclararNombres}
-          >
-            {subiendo ? 'Subiendo foto…' : agregado ? 'Agregado ✓' : completando ? 'Guardar en el pedido' : 'Agregar al pedido'}
-          </Button>
+          {botonDeAgregar}
         </div>
         {error && (
           <p className="pdp-custom-error" role="alert">
@@ -499,6 +513,15 @@ export default function Ficha({ producto: p, info }: Props) {
         {/* Las especificaciones (`p.specs`) ya NO se muestran (2026-11-26, decisión del
             dueño). El dato sigue llegando de la API y sigue en el tipo: solo no se pinta. */}
       </div>
+
+      {!compraALaVista && (
+        <div className="pdp-barra" role="region" aria-label="Comprar">
+          <strong>
+            ${total.toFixed(2)} <small>BCV</small>
+          </strong>
+          {botonDeAgregar}
+        </div>
+      )}
     </div>
   );
 }

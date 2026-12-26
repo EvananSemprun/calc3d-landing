@@ -204,17 +204,13 @@ describe('el esqueleto de la ficha reserva el espacio de la ficha', () => {
   });
 
   it.each(['.esq-titulo', '.esq-hechos', '.esq-precio', '.esq-unidad'])(
-    'a ≤900 px `%s` se centra, igual que el texto que imita (la ficha va centrada)',
+    '`%s` no se centra: la ficha va a la izquierda también en el teléfono (2026-12-26)',
     (barra) => {
-      // En móvil `.pdp-info` centra el texto: si la barra se queda a la izquierda, al
-      // llegar la ficha el texto salta. jsdom no tiene layout, así que se lee el CSS.
-      const reglasMovil = TODAS.filter(
-        (r) => r.selectores.includes(barra) && r.envoltorios.some((e) => /max-width:\s*900px/.test(e)),
-      );
-      expect(
-        reglasMovil.some((r) => /margin-inline:\s*auto/.test(r.cuerpo)),
-        `Falta \`${barra} { margin-inline: auto }\` dentro de @media (max-width: 900px).`,
-      ).toBe(true);
+      // Si la barra se centra y el texto no, al llegar la ficha salta. Se lee el CSS porque
+      // jsdom no tiene layout.
+      const cuerpos = (sel: string) => TODAS.filter((r) => r.selectores.includes(sel)).map((r) => r.cuerpo).join();
+      expect(cuerpos(barra)).not.toMatch(/margin-inline:\s*auto/);
+      expect(cuerpos('.pdp-info')).not.toMatch(/text-align:\s*center/);
     },
   );
 
