@@ -364,7 +364,9 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     border-top: 1px solid var(--card-line);
     padding-block: 64px 32px;
   }
-  .footer-grid { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr); gap: 40px; }
+  .footer-grid { display: grid; grid-template-columns: 1.5fr 0.9fr 1.6fr auto; gap: 40px; }
+  .footer-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .footer .footer-todas { color: var(--yellow); }
   .footer h4 {
     margin: 0 0 16px;
     font-size: 12px;
@@ -380,10 +382,8 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   .footer .brand-word { height: 22px; }
   .footer-bottom {
     display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    justify-content: space-between;
-    align-items: center;
+    justify-content: center;
+    text-align: center;
     margin-top: 48px;
     padding-top: 24px;
     border-top: 1px solid var(--card-line);
@@ -414,6 +414,8 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   }
   @media (max-width: 560px) {
     .footer-grid { grid-template-columns: 1fr; gap: 28px; }
+    /* Al llegar al final, el botón flotante de WhatsApp queda debajo del copyright. */
+    .footer { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   }
 }
 
@@ -423,6 +425,8 @@ html[data-bl-navegando] { scroll-behavior: auto; }
    ============================================================ */
 @layer components {
   .section--blue { background: var(--ink-700); }
+  /* Los enlaces «Cómo trabajamos» y «Preguntas frecuentes» del pie: que el encabezado fijo no tape el título. */
+  .section[id] { scroll-margin-top: 72px; }
   .dim { color: var(--text-dim); }
   .h3 { font-size: clamp(21px, 2.2vw, 28px); }
 

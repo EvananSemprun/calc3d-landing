@@ -20,6 +20,8 @@ const categorias: Categoria[] = [
   { slug: 'hogar', nombre: 'Hogar' },
 ];
 const enlaces = () => screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
+const TODAS = ['Ver todas las categorías', '/tienda/'];
+const varias = (n: number) => Array.from({ length: n }, (_, i) => ({ slug: `c${i}`, nombre: `Cat ${i}` }));
 
 beforeEach(() => {
   vivo.categoriasEnVivo.mockResolvedValue(categorias);
@@ -29,11 +31,12 @@ beforeEach(() => {
 describe('CategoriasDelPie', () => {
   it('arranca con lo del build y suma la categoría nueva que trae la API; la vacía no sale', async () => {
     render(<CategoriasDelPie inicial={[{ slug: 'navidad', nombre: 'Navidad' }]} />);
-    expect(enlaces()).toEqual([['Navidad', '/tienda/navidad/']]);
+    expect(enlaces()).toEqual([['Navidad', '/tienda/navidad/'], TODAS]);
     await waitFor(() =>
       expect(enlaces()).toEqual([
         ['Navidad', '/tienda/navidad/'],
         ['Marvel', '/tienda/marvel/'],
+        TODAS,
       ]),
     );
   });
@@ -42,6 +45,19 @@ describe('CategoriasDelPie', () => {
     vivo.productosEnVivo.mockRejectedValue(new Error('caída'));
     render(<CategoriasDelPie inicial={[{ slug: 'navidad', nombre: 'Navidad' }]} />);
     await new Promise((r) => setTimeout(r, 0));
-    expect(enlaces()).toEqual([['Navidad', '/tienda/navidad/']]);
+    expect(enlaces()).toEqual([['Navidad', '/tienda/navidad/'], TODAS]);
+  });
+
+  it.each([
+    [3, 3, 'Ver todas las categorías'],
+    [6, 6, 'Ver todas las categorías'],
+    [7, 6, 'Ver todas las categorías (7)'],
+    [100, 6, 'Ver todas las categorías (100)'],
+  ])('con %i categorías se ven %i, en su orden, y «%s»', (n, seVen, final) => {
+    vivo.productosEnVivo.mockRejectedValue(new Error('caída'));
+    render(<CategoriasDelPie inicial={varias(n)} />);
+    const todos = enlaces();
+    expect(todos.slice(0, -1).map(([t]) => t)).toEqual(varias(seVen).map((c) => c.nombre));
+    expect(todos.at(-1)).toEqual([final, '/tienda/']);
   });
 });

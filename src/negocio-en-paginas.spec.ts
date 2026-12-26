@@ -43,9 +43,9 @@ describe('el pie dice dónde está el negocio y cómo entrega', () => {
     expect(enlace, 'No hay enlace mailto en el pie').toBeDefined();
     expect(enlace).toContain('`mailto:${NEGOCIO.correo}`');
     expect(enlace).toContain('<IconoRed red="correo" />');
-    // Se parte SOLO antes de la arroba (`<wbr />`): en la columna angosta del pie, partir
-    // en cualquier letra dejaba «…@gmail.co» arriba y una «m» sola abajo (visto el 18/12).
-    expect(enlace).toContain('{usuarioDelCorreo}<wbr />@{dominioDelCorreo}');
+    // En UNA línea (26/12): la columna Contacto mide lo que mide el correo.
+    expect(enlace).toContain('whitespace-nowrap');
+    expect(enlace).not.toContain('<wbr');
     expect(enlace).not.toMatch(/break-all/);
   });
 

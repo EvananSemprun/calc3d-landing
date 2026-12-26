@@ -2,6 +2,9 @@ import { raicesConProductos } from '@/lib/paginacion';
 import { categoriasEnVivo, productosEnVivo } from '@/lib/tienda-vivo';
 import { useEnVivo } from '@/lib/vivo';
 
+/** Cuántas entran: con más, el pie crecería con cada categoría nueva. */
+const TOPE = 6;
+
 type Raiz = { slug: string; nombre: string };
 
 /**
@@ -11,6 +14,7 @@ type Raiz = { slug: string; nombre: string };
  * llena en el panel aparece sin reconstruir el sitio. Cuáles salen lo decide
  * `raicesConProductos`, la MISMA regla del build: las raíces con productos publicados
  * (una vacía no sale, decisión del dueño). Si la API falla, quedan las del build.
+ * Se ven las primeras 6; el resto queda detrás de «Ver todas las categorías (N)».
  */
 export default function CategoriasDelPie({ inicial }: { inicial: Raiz[] }) {
   const { datos } = useEnVivo<Raiz[]>(inicial, async () => {
@@ -19,11 +23,16 @@ export default function CategoriasDelPie({ inicial }: { inicial: Raiz[] }) {
   });
   return (
     <>
-      {datos.map((c) => (
-        <a key={c.slug} href={`/tienda/${c.slug}/`}>
-          {c.nombre}
-        </a>
-      ))}
+      <div className="footer-cats">
+        {datos.slice(0, TOPE).map((c) => (
+          <a key={c.slug} href={`/tienda/${c.slug}/`}>
+            {c.nombre}
+          </a>
+        ))}
+      </div>
+      <a className="footer-todas" href="/tienda/">
+        Ver todas las categorías{datos.length > TOPE && ` (${datos.length})`}
+      </a>
     </>
   );
 }

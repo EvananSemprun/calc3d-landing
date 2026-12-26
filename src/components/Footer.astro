@@ -5,7 +5,8 @@ import { enlaceDeCotizar } from '../lib/telefono';
  * Pie ÚNICO del sitio (porte de partials/footer.html).
  * `categorias` (opcional) son los enlaces de `#footerCats` del build; desde el 2026-12-10 la
  * isla `CategoriasDelPie` los reemplaza con lo que dice la API, así una categoría nueva
- * aparece sin reconstruir. El año se fija al construir.
+ * aparece sin reconstruir. El año sale del build y el navegador lo pone al día: sin eso, en
+ * enero seguiría diciendo el año viejo hasta la próxima publicación.
  */
 import isotipo from '../assets/brand/isotipo-amarillo.png';
 import logotipo from '../assets/brand/logotipo-blanco.png';
@@ -22,7 +23,6 @@ const { categorias = [] } = Astro.props;
 const anio = new Date().getFullYear();
 // Horneado: sirve sin JavaScript (ver `LinkButton`).
 const enlaceWa = enlaceDeCotizar((await cargarTienda()).info);
-const [usuarioDelCorreo, dominioDelCorreo] = NEGOCIO.correo.split('@');
 ---
 
 <footer class="footer">
@@ -43,13 +43,13 @@ const [usuarioDelCorreo, dominioDelCorreo] = NEGOCIO.correo.split('@');
         <p class="mt-1 max-w-[34ch] text-sm text-(color:--text-dim)">{NEGOCIO.textoHorario}</p>
       </div>
       <div>
-        <h4>Qué hacemos</h4>
+        <h4>Ayuda</h4>
         <a href="/impresion-3d/">Impresión 3D</a>
-        <a href="/tienda/">Ver catálogo</a>
+        <a href="/#como-trabajamos">Cómo trabajamos</a>
+        <a href="/#preguntas-frecuentes">Preguntas frecuentes</a>
       </div>
       <div>
         <h4>Catálogo</h4>
-        <a href="/tienda/">Ver catálogo</a>
         <div id="footerCats">
           <CategoriasDelPie inicial={categorias} client:idle />
         </div>
@@ -69,12 +69,19 @@ const [usuarioDelCorreo, dominioDelCorreo] = NEGOCIO.correo.split('@');
           target="_blank"
           rel="noopener noreferrer"
           class="flex items-center gap-2"><IconoRed red="canal" />Canal de WhatsApp</a>
-        <a href={`mailto:${NEGOCIO.correo}`} class="flex items-center gap-2"
-          ><IconoRed red="correo" /><span>{usuarioDelCorreo}<wbr />@{dominioDelCorreo}</span></a>
+        <a href={`mailto:${NEGOCIO.correo}`} class="flex items-center gap-2 whitespace-nowrap"
+          ><IconoRed red="correo" />{NEGOCIO.correo}</a>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© {anio} Banano Lab. Todos los derechos reservados.</span>
+      <span>© <span data-anio>{anio}</span> Banano Lab. Todos los derechos reservados.</span>
     </div>
   </div>
 </footer>
+
+<script>
+  document.addEventListener('astro:page-load', () => {
+    const anio = document.querySelector('[data-anio]');
+    if (anio) anio.textContent = String(new Date().getFullYear());
+  });
+</script>
