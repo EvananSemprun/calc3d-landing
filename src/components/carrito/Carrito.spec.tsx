@@ -90,6 +90,24 @@ describe('el cajón del pedido', () => {
     expect(fila.textContent).toContain('$1.25 c/u');
   });
 
+  it('nombres distintos suman para el precio por cantidad, y dice por qué bajó', async () => {
+    sembrar(['Ana', 'Luis'].map((customNote) => ({ ...RENGLON, qty: 5, customNote })));
+    await abrir();
+    const unitarios = await screen.findAllByText(/c\/u/);
+    expect(unitarios.map((u) => u.textContent)).toEqual([' · $1.25 c/u', ' · $1.25 c/u']);
+    // El subtotal de cada renglón (5 × 1,25) y el total cuadran con lo escrito.
+    expect(unitarios[0].parentElement?.textContent).toContain('$6.25');
+    expect((await screen.findByText(/BCV/)).textContent).toContain('$12.50');
+    expect(screen.getAllByText('Precio por 10 unidades en total')).toHaveLength(2);
+  });
+
+  it('con UNA línea, o sin llegar al tramo, no aparece esa aclaración', async () => {
+    sembrar([RENGLON, ...['Ana', 'Luis'].map((customNote) => ({ ...RENGLON, id: 'otro', qty: 2, customNote }))]);
+    await abrir();
+    await screen.findAllByText(/c\/u/);
+    expect(screen.queryByText(/unidades en total/)).toBeNull();
+  });
+
   it('el total va en BCV y con su equivalente en bolívares', async () => {
     sembrar([RENGLON]);
     await abrir();

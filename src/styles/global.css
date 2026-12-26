@@ -1168,6 +1168,7 @@ html[data-bl-navegando] { scroll-behavior: auto; }
      del unitario. El descuento conserva su amarillo. */
   .pdp-tiers tr.on th, .pdp-tiers tr.on td { background: rgba(255, 195, 0, 0.08); }
   .pdp-tiers tr.on th, .pdp-tiers tr.on td:not(.dim) { color: var(--text); }
+  .pdp-combinar { margin: 0; font-size: 14px; }
 
   .pdp-custom {
     display: flex;

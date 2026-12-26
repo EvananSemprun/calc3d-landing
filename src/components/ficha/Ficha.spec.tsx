@@ -725,3 +725,29 @@ describe('Ficha — campos de personalización y foto', () => {
     });
   });
 });
+
+describe('la ficha dice que el precio por cantidad se puede combinar (2026-12-26)', () => {
+  const diseno = {
+    name: 'Diseño',
+    required: true,
+    options: ['Estrella', 'Árbol'].map((value) => ({ value })),
+  };
+
+  it('personalizable: diseños y nombres', () => {
+    render(<Ficha producto={producto({ custom: true })} info={info} />);
+    expect(screen.getByText('Puedes combinar diseños y nombres.')).toBeTruthy();
+  });
+
+  it('solo con opciones: opciones distintas', () => {
+    render(<Ficha producto={producto({ optionGroups: [diseno] })} info={info} />);
+    expect(screen.getByText('Puedes combinar opciones distintas.')).toBeTruthy();
+  });
+
+  it('sin nada que combinar, o sin precio por cantidad, no dice nada', () => {
+    const { unmount } = render(<Ficha producto={producto()} info={info} />);
+    expect(screen.queryByText(/Puedes combinar/)).toBeNull();
+    unmount();
+    render(<Ficha producto={producto({ custom: true, priceTiers: [] })} info={info} />);
+    expect(screen.queryByText(/Puedes combinar/)).toBeNull();
+  });
+});

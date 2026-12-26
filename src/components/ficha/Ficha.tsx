@@ -390,6 +390,13 @@ export default function Ficha({ producto: p, info }: Props) {
             </tbody>
           </table>
         )}
+        {/* El pedido suma las unidades del producto aunque sean distintas entre sí. Sin
+            decirlo, «Desde 10 u» se lee como diez iguales. */}
+        {p.priceTiers.length > 0 && (p.custom || p.optionGroups.length > 0) && (
+          <p className="pdp-combinar dim">
+            {p.custom ? 'Puedes combinar diseños y nombres.' : 'Puedes combinar opciones distintas.'}
+          </p>
+        )}
 
         {p.desc && <p className="lead pdp-lead">{p.desc}</p>}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatoMonto, itemsParaPedido, mensajeConsulta, mensajePedido, precioRenglon, problemasDelPedido, totalPedido, validarContacto } from './pedido';
+import { formatoMonto, itemsParaPedido, mensajeConsulta, mensajePedido, precioRenglon, problemasDelPedido, totalPedido, unidadesPorProducto, validarContacto } from './pedido';
 import type { ItemCarrito } from './carrito';
 import type { InfoApi } from './api';
 
@@ -62,11 +62,69 @@ describe('precioRenglon / totalPedido', () => {
   it('aplica el tramo denormalizado por la cantidad ACTUAL del renglón', () => {
     // unit congelado = 10; con qty 3 aplica el tramo (−10%) → 9 c/u.
     const item: ItemCarrito = { id: 'taza', qty: 3, opts: {}, unit: 10, priceTiers: [{ minQty: 2, discountPct: 0.1 }] };
-    expect(precioRenglon(item)).toBe(9);
+    expect(precioRenglon(item, item.qty)).toBe(9);
     expect(totalPedido([item])).toBe(27);
   });
   it('sin tramos, el unitario es el congelado', () => {
-    expect(precioRenglon({ id: 'x', qty: 5, opts: {}, unit: 4 })).toBe(4);
+    expect(precioRenglon({ id: 'x', qty: 5, opts: {}, unit: 4 }, 5)).toBe(4);
+  });
+});
+
+describe('el tramo suma TODAS las líneas del mismo producto (2026-12-26)', () => {
+  // ⚠️ La MISMA tabla está en `store-requests.service.spec.ts` de calc3d-api, contra el
+  // servidor y el encargo: si se toca un caso acá, va también allá.
+  const ADORNO = {
+    unit: 3,
+    priceTiers: [
+      { minQty: 5, unitPriceUsd: 2.4 },
+      { minQty: 10, unitPriceUsd: 2.1 },
+    ],
+  };
+  const IDENTIFICADOR = {
+    unit: 1.5,
+    priceTiers: [
+      { minQty: 10, unitPriceUsd: 1.25 },
+      { minQty: 20, unitPriceUsd: 1.1 },
+    ],
+  };
+  const SIN_TRAMOS = { unit: 8 };
+  const unos = (n: number) => Array<number>(n).fill(1);
+  const lineas = (ficha: Pick<ItemCarrito, 'unit' | 'priceTiers'>, cantidades: number[], id = 'p'): ItemCarrito[] =>
+    cantidades.map((qty, i) => ({ id, qty, opts: {}, nombre: 'P', customNote: `Nombre ${i}`, ...ficha }));
+
+  it.each([
+    ['adorno, una línea de 10', ADORNO, [10], 21],
+    ['adorno, 10 nombres distintos', ADORNO, unos(10), 21],
+    ['adorno, 9 + 3', ADORNO, [9, 3], 25.2],
+    ['adorno, 2 + 2: no llega al tramo', ADORNO, [2, 2], 12],
+    ['identificadores, una línea de 10', IDENTIFICADOR, [10], 12.5],
+    ['identificadores, 20 nombres distintos', IDENTIFICADOR, unos(20), 22],
+    ['sin precio por cantidad, 10 líneas', SIN_TRAMOS, unos(10), 80],
+  ])('%s: el total y el WhatsApp dicen lo mismo', (_caso, ficha, cantidades, total) => {
+    const items = lineas(ficha, cantidades);
+    expect(totalPedido(items)).toBeCloseTo(total, 6);
+    expect(mensajePedido({ items, info })).toContain(`Total: $${total.toFixed(2)} BCV`);
+  });
+
+  it('cada renglón del WhatsApp lleva el unitario del tramo compartido', () => {
+    const msg = mensajePedido({ items: lineas(ADORNO, unos(10)), info });
+    expect(msg.match(/— \$2\.10 c\/u/g)).toHaveLength(10);
+  });
+
+  it('NO suma las unidades de OTRO producto', () => {
+    const items = [...lineas(ADORNO, [4], 'a'), ...lineas(IDENTIFICADOR, [9], 'b')];
+    expect([...unidadesPorProducto(items)]).toEqual([['a', 4], ['b', 9]]);
+    expect(totalPedido(items)).toBe(25.5);
+  });
+
+  it('cada línea cobra SU recargo encima del tramo compartido', () => {
+    const priceTiers = [{ minQty: 10, unitPriceUsd: 20 }];
+    const items: ItemCarrito[] = [
+      { id: 'llavero', qty: 6, opts: { Tamaño: 'Chico' }, unit: 24, priceTiers },
+      { id: 'llavero', qty: 4, opts: { Tamaño: 'Grande' }, unit: 25.5, recargo: 1.5, priceTiers },
+    ];
+    // 6 × 20 + 4 × 21,50
+    expect(totalPedido(items)).toBe(206);
   });
 });
 

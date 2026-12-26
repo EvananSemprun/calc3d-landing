@@ -55,17 +55,35 @@ export function describirOpciones(opts: Record<string, string> | undefined): str
     .join(' · ');
 }
 
-/** Precio unitario del renglón: su `unit` (base + opciones, congelado al agregar)
- *  con el tramo por su cantidad ACTUAL. Los tramos van denormalizados en el renglón. */
-export function precioRenglon(i: ItemCarrito): number {
-  return precioConTramos(i.unit, i.qty, i.priceTiers ?? [], i.recargo ?? 0);
+/**
+ * Unidades de cada producto en TODO el pedido (enlace → cantidad). Es la cantidad que elige
+ * el tramo: diez adornos con diez nombres son diez renglones, pero se piden diez adornos.
+ *
+ * ⚠️ Es la MISMA regla que `priceItems` y `preciosDeEncargo` en calc3d-api (2026-12-26). Si
+ * se separan, el cliente lee por WhatsApp un total distinto del que carga el dueño.
+ */
+export function unidadesPorProducto(items: readonly ItemCarrito[]): Map<string, number> {
+  const unidades = new Map<string, number>();
+  for (const i of items) unidades.set(i.id, (unidades.get(i.id) ?? 0) + i.qty);
+  return unidades;
+}
+
+/**
+ * Precio unitario del renglón: su `unit` (base + opciones, congelado al agregar) con el tramo
+ * que alcanzan las `unidades` de su producto en todo el pedido (`unidadesPorProducto`).
+ * Es obligatorio a propósito: con `i.qty` por defecto, un llamador que se olvide cobraría de
+ * más sin un solo error. Los tramos van denormalizados en el renglón.
+ */
+export function precioRenglon(i: ItemCarrito, unidades: number): number {
+  return precioConTramos(i.unit, unidades, i.priceTiers ?? [], i.recargo ?? 0);
 }
 
 /** Total del pedido en USD: la suma de los renglones, cada uno redondeado a
- *  centavos por `totalRenglon` — la misma cuenta que la ficha muestra al elegir
- *  la cantidad, así lo que vio antes de agregar es lo que ve en el carrito. */
+ *  centavos por `totalRenglon`, la misma cuenta que usa la ficha. ⚠️ La ficha no mira el
+ *  carrito: si ya había unidades del producto, acá puede salir MENOS, nunca más. */
 export function totalPedido(items: ItemCarrito[]): number {
-  return items.reduce((s, i) => s + totalRenglon(precioRenglon(i), i.qty), 0);
+  const unidades = unidadesPorProducto(items);
+  return items.reduce((s, i) => s + totalRenglon(precioRenglon(i, unidades.get(i.id) ?? i.qty), i.qty), 0);
 }
 
 const formatoDinero = new Intl.NumberFormat('en-US', {
@@ -100,6 +118,7 @@ export interface ProblemaPedido {
  */
 export function problemasDelPedido(items: ItemCarrito[]): ProblemaPedido[] {
   const problemas: ProblemaPedido[] = [];
+  const unidades = unidadesPorProducto(items);
   items.forEach((i, idx) => {
     const renglon = idx + 1;
     const nom = i.nombre ?? 'Producto';
@@ -136,7 +155,7 @@ export function problemasDelPedido(items: ItemCarrito[]): ProblemaPedido[] {
       });
       return;
     }
-    const unitario = precioRenglon(i);
+    const unitario = precioRenglon(i, unidades.get(i.id) ?? i.qty);
     if (!Number.isFinite(unitario) || !Number.isFinite(totalRenglon(unitario, i.qty))) {
       problemas.push({ renglon, texto: `El precio de «${nom}» no es válido. Quítalo y agrégalo de nuevo.` });
     }
@@ -166,10 +185,11 @@ export function mensajePedido({
   // mensaje con «1e+60» no tiene que poder salir por ningún camino.
   const problemas = problemasDelPedido(items);
   if (problemas.length) throw new Error(problemas.map((p) => p.texto).join(' '));
+  const unidades = unidadesPorProducto(items);
   const lineas = items.flatMap((i) => {
     const detalle = describirOpciones(i.opts);
     const nom = i.nombre ?? 'Producto';
-    const fila = `• ${i.qty} × ${nom}${detalle ? ` (${detalle})` : ''} — $${formatoMonto(precioRenglon(i))} c/u`;
+    const fila = `• ${i.qty} × ${nom}${detalle ? ` (${detalle})` : ''} — $${formatoMonto(precioRenglon(i, unidades.get(i.id) ?? i.qty))} c/u`;
     const extra: string[] = [];
     // Con saltos de línea adentro (los nombres van uno por renglón) se indenta cada uno,
     // o el mensaje se lee como si fueran productos sueltos del pedido.

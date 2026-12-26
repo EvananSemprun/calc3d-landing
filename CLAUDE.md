@@ -1285,8 +1285,12 @@ código muerto por descuido: volver atrás es un import.
    vaciarlo sobre un mensaje que capaz no se envió es perder el pedido entero. Se vacía
    quitando renglones. Lo mismo con el texto del modal de pieza a medida.
 2. **El renglón del carrito guarda el unitario PRE-TRAMO** (base + recargos de opción); el
-   descuento por mayoreo lo aplica `precioUnitarioItem`/`precioRenglon` con la cantidad
-   ACTUAL. Guardarlo ya con descuento lo aplicaría dos veces.
+   descuento por mayoreo lo aplica `precioRenglon` con las unidades ACTUALES del producto
+   en **todo el pedido** (`unidadesPorProducto`, 2026-12-26): diez nombres distintos son
+   diez renglones a precio de 10. La misma regla que `priceItems` y el encargo de la API;
+   la tabla de casos de `pedido.spec.ts` está repetida allá. Guardarlo ya con descuento lo
+   aplicaría dos veces. ⚠️ La ficha NO mira el carrito: al agregar de a uno muestra el
+   precio de uno y el cajón cobra menos, con «Precio por N unidades en total».
 3. **El carrito DENORMALIZA** el nombre/imagen/tramos/mínimo en cada renglón al agregarlo,
    para renderizar el cajón **sin re-traer el catálogo** en cada página (robusto, sin
    depender de CORS para mostrar). De la API solo sale el mensaje (teléfono y tasa).

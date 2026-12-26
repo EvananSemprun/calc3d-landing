@@ -50,8 +50,9 @@ import {
   precioRenglon,
   problemasDelPedido,
   totalPedido,
+  unidadesPorProducto,
 } from '@/lib/pedido';
-import { equivalenteEnMoneda, totalRenglon } from '@/lib/precio';
+import { equivalenteEnMoneda, totalRenglon, tramoAplicable } from '@/lib/precio';
 import { urlWhatsapp } from '@/lib/telefono';
 
 /**
@@ -190,6 +191,7 @@ export default function Carrito() {
   // tocar `−` una vez de más era fácil y no tenía deshacer.
   const items = guardados.map((i) => alDia(i, catalogo?.get(i.id)));
   const total = totalPedido(items);
+  const unidades = unidadesPorProducto(items);
   // El nombre ya no se pide: en WhatsApp el cliente llega con el suyo y pedirlo acá era
   // un campo más entre el cliente y la compra.
   // ⚠️ Se valida ANTES de armar el enlace: con un renglón roto no se manda nada y se dice
@@ -234,6 +236,12 @@ export default function Carrito() {
               const guardado = guardados[n];
               const clave = claveDe(guardado);
               const detalle = describirOpciones(i.opts);
+              const delProducto = unidades.get(i.id) ?? i.qty;
+              const unitario = precioRenglon(i, delProducto);
+              // El precio bajó por las unidades de OTROS renglones: se dice, o un renglón
+              // de 1 a precio de 10 parece un error.
+              const tramoCompartido =
+                delProducto > i.qty && tramoAplicable(delProducto, i.priceTiers) !== null;
               return (
                 <div className="cart-row" key={clave}>
                   {i.imagen ? (
@@ -268,9 +276,12 @@ export default function Carrito() {
                         lo que ese renglón suma al total. Antes solo estaba el unitario,
                         así que con 10 unidades no había forma de ver cuánto pesaba. */}
                     <div className="cart-row-price">
-                      <strong>${formatoMonto(totalRenglon(precioRenglon(i), i.qty))}</strong>
-                      <span className="dim cart-row-unit"> · ${formatoMonto(precioRenglon(i))} c/u</span>
+                      <strong>${formatoMonto(totalRenglon(unitario, i.qty))}</strong>
+                      <span className="dim cart-row-unit"> · ${formatoMonto(unitario)} c/u</span>
                     </div>
+                    {tramoCompartido && (
+                      <div className="dim cart-row-opts">Precio por {delProducto} unidades en total</div>
+                    )}
                     {/* ⚠️ «Quitar» va FUERA del `.qty`, y no es cosmético: adentro perdía
                         por especificidad contra `.qty button` y heredaba su `width: 32px`
                         y su borde redondo, así que el recuadro amarillo del hover no
