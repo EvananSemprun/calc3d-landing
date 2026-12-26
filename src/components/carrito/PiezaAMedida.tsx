@@ -8,11 +8,12 @@
 // necesita, porque sin él no hay mensaje que mandar. Igual que en el carrito: una consulta
 // que no se termina de mandar no deja ningún rastro, y `enviarConsulta` se queda en el repo
 // porque el endpoint y la bandeja siguen vivos.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { fetchInfo, type InfoApi } from '@/lib/api';
 import { GRUPOS_DE_CONSULTA, type DetallesDeConsulta, type GrupoDeConsulta } from '@/lib/consulta';
 import { mensajeConsulta } from '@/lib/pedido';
+import { usePanelAbierto } from '@/lib/panel-abierto';
 import { urlWhatsapp } from '@/lib/telefono';
 
 /** Debajo de esto no hay consulta que valga: un "hola" no se puede cotizar. */
@@ -63,6 +64,8 @@ export default function PiezaAMedida() {
   // ⚠️ Cerrar NO borra lo escrito: si el cliente vuelve, su texto sigue ahí. Con la
   // consulta fuera de la bandeja, esto es lo único que la conserva.
   const cerrar = () => setAbierto(false);
+  const modal = useRef<HTMLDivElement>(null);
+  usePanelAbierto(abierto, modal);
 
   /** Una opción por grupo; tocar la que ya está marcada la quita. */
   const alternar = (grupo: GrupoDeConsulta, opcion: string) =>
@@ -83,7 +86,7 @@ export default function PiezaAMedida() {
   return (
     <>
       <div className="cart-overlay open" onClick={cerrar} aria-hidden="true" />
-      <div className="custom-modal" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+      <div ref={modal} className="custom-modal" role="dialog" aria-modal="true" aria-labelledby="customTitle">
         <div className="cart-head">
           <strong id="customTitle" className="cart-title">
             Cotizar una pieza a medida

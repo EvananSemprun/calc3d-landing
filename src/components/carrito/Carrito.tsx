@@ -23,7 +23,7 @@
 //     que capaz no se envió es perder el pedido entero. Se vacía quitando renglones.
 //  2. Sin el WhatsApp del negocio no hay enlace: **se dice**, no se esconde el botón. Y
 //     mientras la info viaja se dice que está en camino, que no es lo mismo que faltar.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Foto from '@/components/ui/Foto';
 import { ANCHO_DE_MINIATURA } from '@/lib/foto-url';
 import Cantidad from '@/components/ui/Cantidad';
@@ -53,6 +53,7 @@ import {
   unidadesPorProducto,
 } from '@/lib/pedido';
 import { equivalenteEnMoneda, totalRenglon, tramoAplicable } from '@/lib/precio';
+import { usePanelAbierto } from '@/lib/panel-abierto';
 import { urlWhatsapp } from '@/lib/telefono';
 
 /**
@@ -115,6 +116,9 @@ export default function Carrito() {
   // Distingue "la info todavía viaja" de "la info llegó y no trae WhatsApp". Sin esto,
   // el primer render tras abrir el cajón diría que falta el teléfono del negocio.
   const [infoListo, setInfoListo] = useState(false);
+
+  const cajon = useRef<HTMLElement>(null);
+  usePanelAbierto(abierto, cajon);
 
   const refrescar = () => setItems(leer());
 
@@ -211,7 +215,16 @@ export default function Carrito() {
         onClick={cerrar}
         aria-hidden="true"
       />
-      <aside className={`cart-drawer${abierto ? ' open' : ''}`} aria-label="Carrito" aria-hidden={!abierto}>
+      {/* `inert`: cerrado sigue en el HTML, y sin esto el Tab entraba a sus botones. */}
+      <aside
+        ref={cajon}
+        className={`cart-drawer${abierto ? ' open' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Carrito"
+        aria-hidden={!abierto}
+        inert={!abierto}
+      >
         <div className="cart-head">
           <strong className="cart-title">Tu pedido</strong>
           <button className="cart-x" type="button" onClick={cerrar} aria-label="cerrar">
