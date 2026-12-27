@@ -364,8 +364,10 @@ html[data-bl-navegando] { scroll-behavior: auto; }
     border-top: 1px solid var(--card-line);
     padding-block: 64px 32px;
   }
-  .footer-grid { display: grid; grid-template-columns: 1.5fr 0.9fr 1.6fr auto; gap: 40px; }
-  .footer-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .footer-grid { display: grid; grid-template-columns: 1.6fr 1fr 1.1fr auto; gap: 40px; }
+  .footer-datos { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 12px; font-size: 15px; color: var(--text-dim); }
+  .footer-datos li { display: flex; align-items: flex-start; gap: 10px; }
+  .footer-datos svg { flex: none; margin-top: 2px; color: var(--yellow); }
   .footer .footer-todas { color: var(--yellow); }
   .footer h4 {
     margin: 0 0 16px;
@@ -568,8 +570,22 @@ html[data-bl-navegando] { scroll-behavior: auto; }
   .card--soft { background: transparent; border-style: dashed; }
 
   /* ---------- Beneficios (inicio) ---------- */
-  .benefits { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 22px; }
-  .benefit h3 { color: var(--yellow); margin-bottom: 6px; }
+  .benefits { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; }
+  .benefit { display: flex; align-items: flex-start; gap: 16px; padding: 24px; }
+  .benefit h3 { margin: 0 0 6px; font-size: 19px; }
+  .benefit p { margin: 0; }
+  .icono-caja {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    color: var(--yellow);
+    background: rgba(255, 195, 0, 0.1);
+    border: 1px solid rgba(255, 195, 0, 0.3);
+  }
+  .card.pad .icono-caja { margin-bottom: 8px; }
 
   /* ---------- Lista con palomita ---------- */
   .ticks { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 9px; }
@@ -2075,17 +2091,18 @@ img[data-fundir][data-cargando] { opacity: 0; }
 
 /* ── Las secciones de la portada ─────────────────────────────────────────────────────
    Dos azules que se alternan. Se cuentan las que EXISTEN (`:has(> section)`): una isla sin
-   nada que mostrar no deja dos franjas seguidas del mismo color. 96 px entre el contenido
-   de una y el de la siguiente en computadora, 56 en el teléfono. */
+   nada que mostrar no deja dos franjas seguidas del mismo color. 80 px de aire
+   arriba y abajo de cada franja en computadora, 52 en el teléfono (26/12: con 48 y 28 el dueño
+   las vio apretadas; con el fondo cambiando, el aire se cuenta desde el borde de la franja). */
 main:has(.hero-home) > section,
-main:has(.hero-home) > astro-island > section:not(.hero) { padding-block: 48px; }
+main:has(.hero-home) > astro-island > section:not(.hero) { padding-block: 80px; }
 main:has(.hero-home) > :nth-child(odd of :is(section, astro-island:has(> section))):is(section),
 main:has(.hero-home) > :nth-child(odd of :is(section, astro-island:has(> section))) > section:not(.hero) { background: var(--ink-900); }
 main:has(.hero-home) > :nth-child(even of :is(section, astro-island:has(> section))):is(section),
 main:has(.hero-home) > :nth-child(even of :is(section, astro-island:has(> section))) > section:not(.hero) { background: var(--ink-700); }
 @media (max-width: 560px) {
   main:has(.hero-home) > section,
-  main:has(.hero-home) > astro-island > section:not(.hero) { padding-block: 28px; }
+  main:has(.hero-home) > astro-island > section:not(.hero) { padding-block: 52px; }
 }
 
 .cat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

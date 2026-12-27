@@ -94,9 +94,16 @@ las páginas), la **FAQ** y los **beneficios** de la portada, y los **datos estr
   - Se armó SIN dependencias: un HTML con el logotipo, `banano-hola.png` y Poppins,
     capturado con Chrome sin ventana (`chrome --headless=new --window-size=1200,630
     --screenshot`). El HTML no se versionó; para rehacerla, es esa receta.
-- **El correo del pie se parte solo antes de la arroba** (`<wbr />`). Con `break-all`, en
-  la columna de 219 px quedaba «…@gmail.co» arriba y una «m» sola abajo (visto en el
-  navegador a 1280).
+- ⚠️ **El correo del pie va entre `<!--email_off-->` y `<!--/email_off-->`** (2026-12-26).
+  Cloudflare cambia los correos del HTML por «[email protected]» y los restaura con un script
+  suyo que solo corre al cargar: con el `ClientRouter`, desde la segunda página visitada el
+  cliente leía «[email protected]». En local no se ve (no hay Cloudflare delante). Lo cuida
+  `pnpm test:dist`.
+- **El pie usa textos cortos** (`pieUbicacion`, `pieEntregas`, `pieHorario`), cada uno con su
+  ícono; el detalle queda en la FAQ. Las categorías van en UNA columna con ícono
+  (`lib/icono-categoria.ts`, por palabra del enlace; una nueva sin dibujo lleva la etiqueta).
+- **Aire de las franjas de la portada**: 80 px arriba y abajo en computadora, 52 en teléfono.
+  Con 48 y 28 el dueño las vio apretadas.
 - **Textos alternativos: se auditaron y no cambió ninguno.** Las imágenes sin `alt` son
   decorativas de verdad (isotipo junto al logotipo, arte del hero, foto de la tarjeta de
   categoría con el nombre al lado); las que informan ya lo tenían.

@@ -8,6 +8,7 @@ import { enlaceDeCotizar } from '../lib/telefono';
  * aparece sin reconstruir. El año sale del build y el navegador lo pone al día: sin eso, en
  * enero seguiría diciendo el año viejo hasta la próxima publicación.
  */
+import { MapPin, MessageCircle, Truck } from 'lucide-react';
 import isotipo from '../assets/brand/isotipo-amarillo.png';
 import logotipo from '../assets/brand/logotipo-blanco.png';
 import IconoRed from './IconoRed.astro';
@@ -37,10 +38,12 @@ const enlaceWa = enlaceDeCotizar((await cargarTienda()).info);
           Taller de impresión 3D. Materializamos tus ideas, pieza por pieza.
         </p>
         {/* Dónde está, cómo entrega y cuándo atiende: los tres salen de `lib/negocio.ts`
-            (lo exige `negocio-en-paginas.spec.ts`), igual que la FAQ de la portada. */}
-        <p class="mt-3 max-w-[34ch] text-sm text-(color:--text-dim)">{NEGOCIO.textoUbicacion}</p>
-        <p class="mt-1 max-w-[34ch] text-sm text-(color:--text-dim)">{NEGOCIO.textoEntregas}</p>
-        <p class="mt-1 max-w-[34ch] text-sm text-(color:--text-dim)">{NEGOCIO.textoHorario}</p>
+            (lo exige `negocio-en-paginas.spec.ts`), en su versión corta. */}
+        <ul class="footer-datos">
+          <li><MapPin size={18} aria-hidden="true" />{NEGOCIO.pieUbicacion}</li>
+          <li><Truck size={18} aria-hidden="true" />{NEGOCIO.pieEntregas}</li>
+          <li><MessageCircle size={18} aria-hidden="true" />{NEGOCIO.pieHorario}</li>
+        </ul>
       </div>
       <div>
         <h4>Ayuda</h4>
@@ -69,8 +72,12 @@ const enlaceWa = enlaceDeCotizar((await cargarTienda()).info);
           target="_blank"
           rel="noopener noreferrer"
           class="flex items-center gap-2"><IconoRed red="canal" />Canal de WhatsApp</a>
+        {/* `email_off`: sin esa marca, Cloudflare cambia el correo por «[email protected]» y lo
+            restaura con un script suyo que no corre al pasar de una página a otra sin recargar. */}
+        <!--email_off-->
         <a href={`mailto:${NEGOCIO.correo}`} class="flex items-center gap-2 whitespace-nowrap"
           ><IconoRed red="correo" />{NEGOCIO.correo}</a>
+        <!--/email_off-->
       </div>
     </div>
     <div class="footer-bottom">

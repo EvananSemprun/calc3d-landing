@@ -236,10 +236,18 @@ describe('los datos del negocio llegan al HTML publicado (2026-12-18)', () => {
     const culpables = paginas()
       .filter(
         (pg) =>
-          !pg.html.includes(NEGOCIO.textoUbicacion) ||
-          !pg.html.includes(NEGOCIO.textoEntregas) ||
+          !pg.html.includes(NEGOCIO.pieUbicacion) ||
+          !pg.html.includes(NEGOCIO.pieEntregas) ||
           !pg.html.includes(`href="mailto:${NEGOCIO.correo}"`),
       )
+      .map((pg) => pg.ruta);
+    expect(culpables).toEqual([]);
+  });
+
+  it('TODA página protege el correo del pie de la ofuscación de Cloudflare', () => {
+    // Sin la marca, el cliente lee «[email protected]» en lugar del correo.
+    const culpables = paginas()
+      .filter((pg) => !/<!--email_off-->\s*<a [^>]*href="mailto:[\s\S]*?<\/a>\s*<!--\/email_off-->/.test(pg.html))
       .map((pg) => pg.ruta);
     expect(culpables).toEqual([]);
   });

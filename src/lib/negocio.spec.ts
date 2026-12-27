@@ -16,14 +16,16 @@ const respuestaDe = (fragmento: string): string => {
 
 describe('los datos del negocio (los dio el dueño el 2026-12-18)', () => {
   it('los textos del pie salen de los datos, no al revés', () => {
-    expect(NEGOCIO.textoUbicacion).toContain(NEGOCIO.ciudad);
+    expect(NEGOCIO.pieUbicacion).toContain(NEGOCIO.ciudad);
+    expect(NEGOCIO.pieEntregas).toContain(NEGOCIO.entregaLocal);
+    expect(NEGOCIO.pieEntregas).toContain(NEGOCIO.envioNacional);
     expect(NEGOCIO.textoEntregas).toContain(NEGOCIO.entregaLocal);
     expect(NEGOCIO.textoEntregas).toContain(NEGOCIO.envioNacional);
   });
 
   it('el horario no promete respuesta inmediata', () => {
     // Decisión del dueño: «escribe cuando quieras», no «atención 24/7».
-    expect(NEGOCIO.textoHorario).not.toMatch(/24\s*\/\s*7/);
+    expect(NEGOCIO.textoHorario + NEGOCIO.pieHorario).not.toMatch(/24\s*\/\s*7/);
     expect(NEGOCIO.textoHorario).toMatch(/WhatsApp/);
   });
 
@@ -57,7 +59,7 @@ describe('las preguntas frecuentes', () => {
     expect(r).toContain(NEGOCIO.ciudad);
   });
 
-  it('dice el horario con el mismo texto del pie', () => {
+  it('dice el horario con el texto del negocio', () => {
     expect(respuestaDe('horario')).toBe(NEGOCIO.textoHorario);
   });
 

@@ -7,6 +7,7 @@
  * Deja de ser el centro de la portada —el catálogo lo es— y pasa a ser la salida para
  * lo que el catálogo no cubre. El detalle completo vive en /impresion-3d/.
  */
+import { Camera, FileBox, PencilRuler } from 'lucide-react';
 import LinkButton from '../LinkButton.astro';
 
 // ⚠️ Los formatos de archivo (STL/3MF/STEP) y que el diseño se cotice aparte los dice el
@@ -14,14 +15,17 @@ import LinkButton from '../LinkButton.astro';
 // repitiendo los mismos dos hechos con otras palabras solo hacen leer el doble.
 const vias = [
   {
+    Icono: FileBox,
     titulo: 'Trae tu archivo',
     texto: 'Si ya tienes el modelo hecho, lo imprimimos tal cual. Revisamos que la pieza salga bien antes de arrancar.',
   },
   {
+    Icono: Camera,
     titulo: 'Manda una foto o las medidas',
     texto: 'Se rompió algo y no se consigue el repuesto: con una foto y las medidas lo reconstruimos.',
   },
   {
+    Icono: PencilRuler,
     titulo: 'Lo diseñamos desde cero',
     texto: 'Si solo tienes la idea, la dibujamos nosotros y la apruebas antes de que se imprima.',
   },
@@ -30,10 +34,10 @@ const vias = [
 
 <section class="section" aria-labelledby="vias-titulo">
   <div class="container">
-    <h2 class="h2 text-balance mb-2" id="vias-titulo">
+    <h2 class="h2 text-balance mb-3" id="vias-titulo">
       ¿No está en el catálogo? Lo fabricamos.
     </h2>
-    <p class="lead mb-7">
+    <p class="lead mb-10">
       Taller propio y producción bajo pedido, desde una unidad. Hay tres maneras de empezar y las tres terminan igual:
       con un precio cerrado antes de imprimir.
     </p>
@@ -41,6 +45,7 @@ const vias = [
       {
         vias.map((v) => (
           <article class="card pad">
+            <span class="icono-caja"><v.Icono size={24} aria-hidden="true" /></span>
             <h3 class="h3">{v.titulo}</h3>
             <p class="dim">{v.texto}</p>
           </article>

@@ -28,7 +28,7 @@ const portada = fuente('src/pages/index.astro');
 const layout = fuente('src/layouts/Base.astro');
 
 describe('el pie dice dónde está el negocio y cómo entrega', () => {
-  it.each(['textoUbicacion', 'textoEntregas', 'textoHorario'])('pinta NEGOCIO.%s', (campo) => {
+  it.each(['pieUbicacion', 'pieEntregas', 'pieHorario'])('pinta NEGOCIO.%s', (campo) => {
     expect(pie).toContain(`{NEGOCIO.${campo}}`);
   });
 

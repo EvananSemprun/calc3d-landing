@@ -1,3 +1,4 @@
+import { iconoDeCategoria } from '@/lib/icono-categoria';
 import { raicesConProductos } from '@/lib/paginacion';
 import { categoriasEnVivo, productosEnVivo } from '@/lib/tienda-vivo';
 import { useEnVivo } from '@/lib/vivo';
@@ -23,13 +24,15 @@ export default function CategoriasDelPie({ inicial }: { inicial: Raiz[] }) {
   });
   return (
     <>
-      <div className="footer-cats">
-        {datos.slice(0, TOPE).map((c) => (
-          <a key={c.slug} href={`/tienda/${c.slug}/`}>
+      {datos.slice(0, TOPE).map((c) => {
+        const Icono = iconoDeCategoria(c.slug);
+        return (
+          <a key={c.slug} href={`/tienda/${c.slug}/`} className="flex items-center gap-2">
+            <Icono className="icono-red" size={18} aria-hidden="true" />
             {c.nombre}
           </a>
-        ))}
-      </div>
+        );
+      })}
       <a className="footer-todas" href="/tienda/">
         Ver todas las categorías{datos.length > TOPE && ` (${datos.length})`}
       </a>

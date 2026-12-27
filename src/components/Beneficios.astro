@@ -1,6 +1,8 @@
 ---
+import type { LucideIcon } from 'lucide-react';
 /** Beneficios reales del taller (nada inventado: sin garantías que no damos). */
 interface Beneficio {
+  Icono: LucideIcon;
   titulo: string;
   texto: string;
 }
@@ -17,14 +19,17 @@ const { beneficios } = Astro.props;
 -->
 <section class="section" aria-labelledby="beneficios-titulo">
   <div class="container">
-    <h2 class="h2 mb-6" id="beneficios-titulo">Por qué con nosotros</h2>
+    <h2 class="h2 mb-10" id="beneficios-titulo">Por qué con nosotros</h2>
     <div class="grid benefits">
       {
         beneficios.map((b) => (
-          <div class="benefit">
-            <h3>{b.titulo}</h3>
-            <p class="dim">{b.texto}</p>
-          </div>
+          <article class="card benefit">
+            <span class="icono-caja"><b.Icono size={24} aria-hidden="true" /></span>
+            <div>
+              <h3>{b.titulo}</h3>
+              <p class="dim">{b.texto}</p>
+            </div>
+          </article>
         ))
       }
     </div>

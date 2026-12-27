@@ -27,9 +27,12 @@ export const NEGOCIO = {
   correo: 'bananolab3d@gmail.com',
   instagram: 'https://www.instagram.com/banano.lab/',
   canal: 'https://whatsapp.com/channel/0029VbEZ0Fl0lwgtvEJqZI03',
-  textoUbicacion: `Tienda virtual en ${CIUDAD}, Venezuela.`,
   textoEntregas: `Entregas en ${CIUDAD} por ${ENTREGA_LOCAL} y envíos a todo el país por ${ENVIO_NACIONAL}.`,
   textoHorario: 'Escríbenos por WhatsApp a cualquier hora; te respondemos lo antes posible.',
+  /** Los tres datos del pie, cortos: cada uno va al lado de su ícono. El detalle está en la FAQ. */
+  pieUbicacion: `Tienda virtual en ${CIUDAD}, Venezuela`,
+  pieEntregas: `Entrega por ${ENTREGA_LOCAL} o envío por ${ENVIO_NACIONAL}`,
+  pieHorario: 'Escríbenos a cualquier hora',
 } as const;
 
 /** «pago móvil o Binance»: la usan el beneficio de la portada y la FAQ. */

@@ -17,6 +17,7 @@
  * sección. Los datos del negocio (ciudad, entregas, pagos, horario) y la FAQ viven en
  * `lib/negocio.ts`.
  */
+import { Hammer, MessageCircle, Wallet } from 'lucide-react';
 import Base from '../layouts/Base.astro';
 import HeroEnVivo from '../components/inicio/HeroEnVivo';
 import bananoHola from '../assets/brand/banano-hola.png';
@@ -53,9 +54,9 @@ const franjaInicial = franjaDePortada(coleccion, TOPE_DESTACADOS, completos);
 const destacados = variadosDe(completos, TOPE_DESTACADOS, coleccion);
 
 const beneficios = [
-  { titulo: 'Hecho a pedido', texto: 'Producimos cuando encargas. Sin stock viejo.' },
-  { titulo: 'Atención por WhatsApp', texto: 'Hablas directo con el taller.' },
-  { titulo: 'Pagas al coordinar', texto: `Por ${FRASE_DE_PAGOS}.` },
+  { Icono: Hammer, titulo: 'Hecho a pedido', texto: 'Producimos cuando encargas. Sin stock viejo.' },
+  { Icono: MessageCircle, titulo: 'Atención por WhatsApp', texto: 'Hablas directo con el taller.' },
+  { Icono: Wallet, titulo: 'Pagas al coordinar', texto: `Por ${FRASE_DE_PAGOS}.` },
 ];
 
 const pasos = [
@@ -97,7 +98,7 @@ const datosEstructurados = [jsonLdDeNegocio(Astro.site?.href), jsonLdDeFaq(PREGU
 
   <section id="como-trabajamos" class="section section--blue">
     <div class="container">
-      <h2 class="h2 text-balance mb-2">Cómo trabajamos</h2>
+      <h2 class="h2 text-balance mb-3">Cómo trabajamos</h2>
       <p class="lead max-w-[52ch]">
         Primero entendemos qué necesitas, después ponemos precio.
       </p>
@@ -107,7 +108,7 @@ const datosEstructurados = [jsonLdDeNegocio(Astro.site?.href), jsonLdDeFaq(PREGU
 
   <section id="preguntas-frecuentes" class="section">
     <div class="container">
-      <h2 class="h2 mb-6">Preguntas frecuentes</h2>
+      <h2 class="h2 mb-8">Preguntas frecuentes</h2>
       <Faq preguntas={PREGUNTAS} />
     </div>
   </section>
