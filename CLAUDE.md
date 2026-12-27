@@ -1703,8 +1703,11 @@ del catálogo.
 
 ### La portada desde el 2026-12-26
 
-La nieve de diciembre se ELIMINÓ (decisión del dueño): está en el historial si vuelve a hacer
-falta. Sin banners, el hero (`.hero-marca`) lleva la mascota apoyada abajo y dos o tres piezas.
+**La nieve de diciembre va SOLO detrás de la mascota** (`inicio/Nieve.tsx`, dentro de
+`.hero-escena`): antes cruzaba el texto y el dueño la quitó. Se prende y se apaga sola con el
+mes, en hora de Caracas (`lib/temporada.ts`), y con «reducir movimiento» queda quieta. Con
+copos de 3 a 7 px parecía polvo: van de 6 a 14.
+Sin banners, el hero (`.hero-marca`) lleva la mascota apoyada abajo y dos o tres piezas.
 
 - **Esas piezas las elige el dueño sin código:** son los productos de la colección del panel
   con enlace `portada`, en su orden. Sin ella, uno por categoría y ninguno de la de temporada

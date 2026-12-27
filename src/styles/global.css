@@ -2036,10 +2036,46 @@ img[data-fundir][data-cargando] { opacity: 0; }
     repeating-linear-gradient(to bottom, rgba(255, 195, 0, 0.1) 0 1px, transparent 1px 11px);
   mask-image: linear-gradient(to right, transparent, #000 160px);
 }
+/* La nieve de diciembre (`Nieve.tsx`), encerrada en la escena: se funde en los bordes y nunca
+   llega al texto. Cada copo es una columna del alto de la escena que baja con `transform`.
+   Sin animación («reducir movimiento») queda quieta en `--copo-quieto`. Las duraciones son
+   de ambiente, no de respuesta: por eso vienen por copo y no de los tokens `--dur-*`. */
+.nieve {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, transparent, #000 60px calc(100% - 60px), transparent),
+    linear-gradient(to bottom, transparent, #000 50px calc(100% - 70px), transparent);
+  mask-composite: intersect;
+}
+.copo {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: var(--copo-tam);
+  transform: translateY(var(--copo-quieto));
+  animation: nieve-caer var(--copo-caida) linear var(--copo-retardo) infinite;
+}
+.copo::before {
+  content: '';
+  display: block;
+  height: var(--copo-tam);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--text) 35%, transparent 72%);
+  opacity: var(--copo-opacidad);
+}
+@keyframes nieve-caer {
+  from { transform: translate(0, 0); }
+  50% { transform: translate(var(--copo-vaiven), 50%); }
+  to { transform: translate(0, 100%); }
+}
+@media (max-width: 760px) { .copo:nth-child(even) { display: none; } }
 /* `display: block`: como imagen en línea dejaría un hueco abajo y volvería a flotar. */
-.hero-escena .hero-art { position: relative; display: block; width: 76%; max-width: 400px; }
+/* Capas con número: en el teléfono la imagen lleva `order`, que también cambia quién tapa a quién. */
+.hero-escena .hero-art { position: relative; z-index: 1; display: block; width: 76%; max-width: 400px; }
 .hero-piezas { list-style: none; margin: 0; padding: 0; }
-.hero-piezas li { position: absolute; width: 124px; }
+.hero-piezas li { position: absolute; z-index: 2; width: 124px; }
 .hero-piezas li:nth-child(1) { top: 28px; right: 0; }
 .hero-piezas li:nth-child(2) { bottom: 28px; left: 0; }
 .hero-piezas li:nth-child(3) { bottom: 56px; right: -8px; }

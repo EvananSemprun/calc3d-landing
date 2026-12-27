@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Nieve from './Nieve';
 import Buscador from '@/components/catalogo/Buscador';
 import { buttonVariants } from '@/components/ui/button';
 import { fetchBanners } from '@/lib/api';
@@ -106,6 +107,7 @@ export default function HeroEnVivo({
           {/* El resplandor y las líneas de capa van en `.hero-escena::before`: solo detrás
               de la mascota, nunca del texto. */}
           <div className="hero-escena">
+            <Nieve />
             <img className="hero-art" src={arte.src} width={arte.width} height={arte.height} alt="" loading="eager" />
             {productos.length > 0 && (
               <ul className="hero-piezas" aria-label="Algunas de nuestras piezas">
