@@ -45,41 +45,7 @@ const enlace = enlaceDeCotizar((await cargarTienda()).info);
 </a>
 
 <script>
-  // Al quedarse quieta la página, el botón se corre al primer hueco que no tape textos ni
-  // botones; sin ninguno cerca, se esconde hasta el próximo movimiento.
-  import { primeraLibre, tapaAlgo } from '../lib/hueco-libre';
+  import { vigilarBoton } from '../lib/boton-whatsapp';
 
-  let espera: ReturnType<typeof setTimeout> | undefined;
-
-  function acomodar() {
-    const boton = document.querySelector<HTMLElement>('.wa-flotante');
-    if (!boton || boton.hidden) return;
-    // El sitio original sale del CSS (`bottom` cambia con la barra de compra), no de lo que
-    // se ve: a mitad de una transición mediría un punto intermedio.
-    const bajo = window.innerHeight - parseFloat(getComputedStyle(boton).bottom);
-    const { left } = boton.getBoundingClientRect();
-    const [ancho, alto] = [boton.offsetWidth, boton.offsetHeight];
-    const subida = primeraLibre((s) => tapaAlgo(new DOMRect(left, bajo - alto - s, ancho, alto), boton));
-    boton.toggleAttribute('data-sin-hueco', subida === null);
-    if (subida !== null) boton.style.translate = `0 ${-subida}px`;
-  }
-
-  function pronto() {
-    clearTimeout(espera);
-    espera = setTimeout(acomodar, 180);
-  }
-
-  // Las islas llegan después de la carga y cambian el alto: por eso también se mira el <main>.
-  const alto = new ResizeObserver(pronto);
-  function vigilar() {
-    alto.disconnect();
-    const main = document.querySelector('main');
-    if (main) alto.observe(main);
-    pronto();
-  }
-
-  window.addEventListener('scroll', pronto, { passive: true });
-  window.addEventListener('resize', pronto);
-  document.addEventListener('astro:page-load', vigilar);
-  vigilar();
+  vigilarBoton();
 </script>

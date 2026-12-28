@@ -13,14 +13,20 @@ const seCruzan = (a: DOMRect, b: DOMRect) =>
 
 /** ¿Hay un renglón de texto o un control bajo esa zona? Una foto SÍ se puede tapar. */
 export function tapaAlgo(zona: DOMRect, boton: Element): boolean {
-  // 13 px: con más, un renglón chico cae entre dos puntos y no se ve.
-  const paso = zona.width / 4;
+  // Cada 13 px: con más, un renglón chico cae entre dos puntos y no se ve. En vertical se
+  // busca un poco más afuera: con el interlineado justo de un título, la letra sale de su caja.
+  const borde = 8;
   const vistos = new Set<Element>();
-  for (let x = zona.left; x <= zona.right; x += paso)
-    for (let y = zona.top; y <= zona.bottom; y += paso)
+  for (let i = 0; i <= 4; i++)
+    for (let j = 0; j <= 6; j++) {
+      const x = zona.left + (zona.width * i) / 4;
+      const y = zona.top - borde + ((zona.height + 2 * borde) * j) / 6;
       for (const e of document.elementsFromPoint(x, y)) if (!boton.contains(e)) vistos.add(e);
+    }
   for (const e of vistos) {
-    if (e.matches('button, input, select, textarea, summary, .chip, [data-slot="button"]')) return true;
+    if (e.matches('button, input, select, textarea, summary, .chip, [data-slot="button"]')) {
+      if (seCruzan(e.getBoundingClientRect(), zona)) return true;
+    }
     for (const nodo of e.childNodes) {
       if (nodo.nodeType !== Node.TEXT_NODE || !nodo.textContent?.trim()) continue;
       const rango = document.createRange();

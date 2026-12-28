@@ -99,8 +99,10 @@ las páginas), la **FAQ** y los **beneficios** de la portada, y los **datos estr
   suyo que solo corre al cargar: con el `ClientRouter`, desde la segunda página visitada el
   cliente leía «[email protected]». En local no se ve (no hay Cloudflare delante). Lo cuida
   `pnpm test:dist`.
+- **Las categorías del pie van en dos columnas por debajo de 768 px** (2026-12-27), con «Ver todas»
+  a todo el ancho; un nombre que no cabe pasa a dos renglones.
 - **El pie usa textos cortos** (`pieUbicacion`, `pieEntregas`, `pieHorario`), cada uno con su
-  ícono; el detalle queda en la FAQ. Las categorías van en UNA columna con ícono
+  ícono; el detalle queda en la FAQ. Las categorías llevan ícono y desde 768 px van en UNA columna
   (`lib/icono-categoria.ts`, por palabra del enlace; una nueva sin dibujo lleva la etiqueta).
 - **Aire de las franjas de la portada**: 80 px arriba y abajo en computadora, 52 en teléfono.
   Con 48 y 28 el dueño las vio apretadas.
@@ -1560,6 +1562,10 @@ la ficha no está a la vista. Es el MISMO botón (`botonDeAgregar`), no una copi
 **El botón de WhatsApp busca un hueco** (`lib/hueco-libre.ts` + `BotonWhatsapp.astro`): con la
 página quieta sube de a 16 px (hasta 240) hasta no tapar textos ni botones; si no hay lugar se
 esconde hasta el próximo movimiento. Una foto sí se puede tapar.
+**En la ficha del teléfono (≤900 px) se aparta mientras la página se mueve** (2026-12-27,
+`lib/boton-whatsapp.ts`): `data-moviendo` lo marca y el CSS lo esconde; vuelve al detenerse, ya
+colocado. ⚠️ La regla cuelga de `.pdp-buy` y NO de `.pdp-barra`: la barra no existe mientras el
+botón de la ficha está a la vista, y ahí es donde tapaba la descripción.
 
 ## Avisos flotantes: sonner, y sus DOS trampas (2026-11-09)
 

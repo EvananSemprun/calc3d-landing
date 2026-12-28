@@ -1972,6 +1972,14 @@ img[data-fundir][data-cargando] { opacity: 0; }
   :root { --alto-filtro: 44px; }
 }
 
+/* ── Las categorías del pie, en dos columnas ──
+   `auto` y no `1fr`: la columna del nombre más largo se queda con el espacio que sobra. */
+@media (max-width: 767.98px) {
+  #footerCats { display: grid; grid-template-columns: repeat(2, auto); column-gap: 14px; }
+  #footerCats a { min-height: 44px; }
+  #footerCats .footer-todas { grid-column: 1 / -1; display: flex; align-items: center; }
+}
+
 /* ── El FONDO del hero ──────────────────────────────────────────────────────────────
    La imagen grande detrás del texto, a todo el ancho (ver `HeroEnVivo.tsx`). Va fuera de
    `@layer`, como el resto de lo que se agregó al final de este archivo.
@@ -2191,6 +2199,14 @@ main:has(.hero-home) > :nth-child(even of :is(section, astro-island:has(> sectio
   .pdp-barra strong { font-family: var(--font-display); font-size: 20px; line-height: 1.1; color: var(--yellow); }
   .pdp-barra small { font-size: 12px; font-weight: 400; color: var(--text-dim); }
   body:has(.pdp-barra) .wa-flotante { bottom: calc(81px + env(safe-area-inset-bottom, 0px)); }
+  /* Mientras se recorre la ficha, el botón se aparta: tapaba los renglones que iban pasando.
+     Sin `translate` en la transición, para que vuelva ya en su sitio. ⚠️ `.pdp-buy` y no
+     `.pdp-barra`: la barra no existe mientras el botón de la ficha está a la vista. Ver `lib/boton-whatsapp.ts`. */
+  body:has(.pdp-buy) .wa-flotante[data-moviendo]:not(:focus-visible) {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--dur-rapida), visibility var(--dur-rapida);
+  }
   body:has(.pdp-barra) .footer { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 }
 /* No había hueco: ver `lib/hueco-libre.ts`. Con el foco puesto se queda. */
