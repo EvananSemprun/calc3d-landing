@@ -28,6 +28,17 @@ export interface DatoDeCampo {
 }
 
 const LARGO_DE_ENLACE = 500;
+
+/** Hasta cuántos colores se muestran todos; con más, la tienda usa una lista. */
+export const TOPE_DE_COLORES = 4;
+/** Lo que se guarda al pedir un color que no está en la lista. */
+export const OTRO_COLOR = 'Otro color (por consultar)';
+
+/** Un campo de color con más de `TOPE_DE_COLORES` acepta también «Otro color». */
+export function admiteOtroColor(c: Pick<CampoApi, 'type' | 'options' | 'swatches'>): boolean {
+  return c.type === 'LIST' && !!c.swatches && c.options.length > TOPE_DE_COLORES;
+}
+
 /** Hasta cuántas letras un texto es «corto» y puede compartir fila con otro. */
 const LARGO_DE_INICIAL = 3;
 
@@ -62,7 +73,8 @@ function revisarUno(c: CampoApi, crudo: string | undefined): { valor: string; er
     return { valor, error: c.type === 'LIST' ? `Elige «${c.label}».` : `Escribe «${c.label}».` };
   }
   if (c.type === 'LIST') {
-    return c.options.includes(valor) ? { valor } : { valor, error: `Elige «${c.label}» de la lista.` };
+    const vale = c.options.includes(valor) || (valor === OTRO_COLOR && admiteOtroColor(c));
+    return vale ? { valor } : { valor, error: `Elige «${c.label}» de la lista.` };
   }
   if (c.type === 'LINK') {
     const enlace = enlaceValido(valor);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filasDeCampos, limitarTexto, revisarCampos, type CampoApi } from './campos';
+import { filasDeCampos, limitarTexto, OTRO_COLOR, revisarCampos, type CampoApi } from './campos';
 
 const campo = (over: Partial<CampoApi> & { id: string }): CampoApi => ({
   label: over.id, type: 'TEXT', maxLength: 24, options: [], hint: null, required: true, onlyFor: null, ...over,
@@ -42,6 +42,16 @@ describe('revisarCampos (misma regla que el servidor)', () => {
     ['https://banco.com@malo.com', false],
   ])('enlace %s → %s', (url, vale) => {
     expect('url' in revisarCampos([URL], { Modelo: 'Canción' }, { url }).errores).toBe(!vale);
+  });
+
+  it.each([
+    [5, true],
+    [4, false],
+  ])('con %i colores, «Otro color» vale: %s', (n, vale) => {
+    const options = ['Rojo', 'Azul', 'Verde', 'Negro', 'Blanco'].slice(0, n);
+    const r = revisarCampos([{ ...COLOR, options, swatches: {} }], {}, { color: OTRO_COLOR });
+    expect('color' in r.errores).toBe(!vale);
+    expect(revisarCampos([{ ...COLOR, options }], {}, { color: OTRO_COLOR }).errores).toHaveProperty('color');
   });
 
   it('lo que depende de una opción solo se pide con ella, y no se manda con otra', () => {

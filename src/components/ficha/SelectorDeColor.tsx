@@ -1,11 +1,9 @@
-// Un campo de color: se elige tocando la muestra en vez de abrir una lista. Son radios de
-// verdad (ocultos a la vista), así las flechas del teclado y el lector de pantalla andan solos.
+// Un campo de color con pocos colores: se elige tocando la muestra. Son radios de verdad
+// (ocultos a la vista), así las flechas del teclado y el lector de pantalla andan solos.
+// Con más de `TOPE_DE_COLORES` lo reemplaza `ListaDeColores`.
 import type { CampoApi } from '@/lib/campos';
 
-/** Hasta acá entran como botones de punto y nombre; con más, círculos en cuadrícula. */
-const TOPE_DE_BOTONES = 8;
-
-interface Props {
+export interface PropsDeColor {
   campo: CampoApi;
   /** Base de los id: `…-nombre` es el título y `…-error`, el aviso. */
   id: string;
@@ -14,11 +12,10 @@ interface Props {
   onCambiar: (valor: string) => void;
 }
 
-export default function SelectorDeColor({ campo: c, id, valor, error, onCambiar }: Props) {
-  const enCirculos = c.options.length > TOPE_DE_BOTONES;
+export default function SelectorDeColor({ campo: c, id, valor, error, onCambiar }: PropsDeColor) {
   return (
     <div
-      className={enCirculos ? 'pdp-colores' : 'pdp-opts'}
+      className="pdp-opts"
       role="radiogroup"
       aria-labelledby={`${id}-nombre`}
       aria-required={c.required || undefined}
@@ -29,7 +26,7 @@ export default function SelectorDeColor({ campo: c, id, valor, error, onCambiar 
         const on = valor === o;
         const tono = c.swatches?.[o];
         return (
-          <label key={o} className={`${enCirculos ? 'pdp-color' : 'pdp-opt'}${on ? ' on' : ''}`}>
+          <label key={o} className={`pdp-opt${on ? ' on' : ''}`}>
             <input
               type="radio"
               className="sr-only"

@@ -1210,8 +1210,10 @@ partir el producto en dos (sin código, pero le cambia el catálogo y las URLs).
   - `lib/campos.ts` es la COPIA de `shared/calc/campos-personalizacion.ts` (la tienda no
     consume `shared`). Tocar una es tocar las dos.
   - **Campos de color (2026-12-26):** los que traen `swatches` se eligen por la muestra
-    (`ficha/SelectorDeColor.tsx`): hasta 8, los botones de siempre; con más, círculos. Son
-    radios nativos. En el carrito y en WhatsApp dicen lo mismo que una lista.
+    (`ficha/SelectorDeColor.tsx`, radios nativos) hasta 4. **Con más de 4 (2026-12-30, pedido
+    del dueño) es una lista** (`ficha/ListaDeColores.tsx`) con la bolita y el nombre, y al
+    final «Otro color (por consultar)», que avisa que se confirma por WhatsApp. El tope y ese
+    texto viven en `lib/campos.ts` y en la API: el servidor rechaza cualquier otro. En el carrito y en WhatsApp dicen lo mismo que una lista.
   - `filasDeCampos` junta de a dos: dos listas seguidas o dos textos de hasta 3 letras.
   - ⚠️ **El carrito guardado se compara con el catálogo de HOY** (`alDia` en `Carrito.tsx`).
     La clave de cada renglón es la del GUARDADO: con la del corregido, «Quitar» no lo

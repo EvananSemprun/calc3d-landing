@@ -1,7 +1,8 @@
 // Los campos propios de un producto, en lugar del cuadro único. Los avisos salen al
 // intentar agregar y no antes: un formulario que regaña recién abierto se lee como roto.
 import { useId, type Ref } from 'react';
-import { filasDeCampos, limitarTexto, type CampoApi } from '@/lib/campos';
+import { admiteOtroColor, filasDeCampos, limitarTexto, type CampoApi } from '@/lib/campos';
+import ListaDeColores from './ListaDeColores';
 import SelectorDeColor from './SelectorDeColor';
 
 interface Props {
@@ -23,6 +24,9 @@ export default function CamposDePersonalizacion({ campos, valores, onCambiar, er
     const error = errores[c.id];
     const maximo = c.type === 'TEXT' ? (c.maxLength ?? 0) : 0;
     const conTope = maximo > 3;
+    // Con muchos colores, una lista: ella misma muestra el elegido y su ayuda.
+    const enLista = admiteOtroColor(c);
+    const ControlDeColor = enLista ? ListaDeColores : SelectorDeColor;
     const comunes = {
       id,
       value: valores[c.id] ?? '',
@@ -35,10 +39,10 @@ export default function CamposDePersonalizacion({ campos, valores, onCambiar, er
         <div className="pdp-campo-nombre">
           {c.swatches ? <span id={`${id}-nombre`}>{c.label}</span> : <label htmlFor={id}>{c.label}</label>}
           {!c.required && <span className="dim"> (opcional)</span>}
-          {c.swatches && (valores[c.id] || c.hint) && <span className="dim">: {valores[c.id] || c.hint}</span>}
+          {c.swatches && !enLista && (valores[c.id] || c.hint) && <span className="dim">: {valores[c.id] || c.hint}</span>}
         </div>
         {c.swatches ? (
-          <SelectorDeColor
+          <ControlDeColor
             campo={c}
             id={id}
             valor={valores[c.id] ?? ''}

@@ -684,21 +684,59 @@ describe('Ficha — campos de personalización y foto', () => {
       expect(guardado()[0].campos).toEqual([{ id: 'c1', campo: 'Color 1', valor: 'Rojo' }]);
     });
 
-    it.each([
-      [8, 'pdp-opts'],
-      [9, 'pdp-colores'],
-    ])('con %i colores usa .%s', (n, clase) => {
-      montar(conColor(VARIOS.slice(0, n)));
-      expect(screen.getByRole('radiogroup', { name: 'Color 1' })).toHaveClass(clase);
-      expect(screen.getAllByRole('radio')).toHaveLength(n);
+    // Radix abre con el teclado en jsdom; el puntero necesita APIs que no tiene.
+    const lista = () => screen.getByRole('combobox', { name: 'Color 1' });
+    const elegir = (nombre: string) => {
+      Element.prototype.hasPointerCapture ??= () => false;
+      Element.prototype.scrollIntoView ??= () => {};
+      fireEvent.keyDown(lista(), { key: 'ArrowDown' });
+      fireEvent.keyDown(screen.getByRole('option', { name: nombre }), { key: 'Enter' });
+    };
+
+    it('con 4 se ven todos; con 5 pasa a una lista', () => {
+      const { unmount } = montar(conColor(VARIOS.slice(0, 4)));
+      expect(screen.getAllByRole('radio')).toHaveLength(4);
+      unmount();
+      montar(conColor(VARIOS.slice(0, 5)));
+      expect(screen.queryByRole('radio')).toBeNull();
+      expect(lista()).toHaveTextContent('Elige un color');
     });
 
-    it('un color sin tono se ve con su nombre y se puede elegir', () => {
+    it('la lista trae la bolita y el nombre de cada color, «Otro color» al final, y guarda lo mismo', () => {
       montar(conColor(VARIOS));
-      const opcion = screen.getByText('Galaxia').closest('label')!;
-      expect(opcion.querySelector('i')).toBeNull();
-      fireEvent.click(opcion);
-      expect(screen.getByRole('radio', { name: 'Galaxia' })).toBeChecked();
+      fireEvent.keyDown(lista(), { key: 'ArrowDown' });
+      const opciones = screen.getAllByRole('option');
+      expect(opciones.map((o) => o.textContent)).toEqual([...VARIOS, 'Otro color (por consultar)']);
+      expect(opciones[0].querySelector('i')).toHaveStyle({ background: '#c62828' });
+      fireEvent.keyDown(opciones[0], { key: 'Enter' });
+      expect(lista()).toHaveTextContent('Rojo');
+      expect(lista().querySelector('i')).toHaveStyle({ background: '#c62828' });
+      enviar();
+      expect(guardado()[0].campos).toEqual([{ id: 'c1', campo: 'Color 1', valor: 'Rojo' }]);
+    });
+
+    it('«Otro color» avisa que se consulta y entra al pedido', () => {
+      montar(conColor(VARIOS));
+      expect(screen.queryByText(/qué color buscas/)).toBeNull();
+      elegir('Otro color (por consultar)');
+      expect(screen.getByText(/Dinos por WhatsApp qué color buscas/)).toBeInTheDocument();
+      enviar();
+      expect(guardado()[0].campos[0].valor).toBe('Otro color (por consultar)');
+    });
+
+    it('la lista sin elegir avisa y se lleva el foco', () => {
+      montar(conColor(VARIOS));
+      enviar();
+      expect(guardado()).toEqual([]);
+      expect(lista()).toHaveAttribute('aria-invalid', 'true');
+      expect(lista()).toHaveFocus();
+    });
+
+    it('la lista opcional se puede volver a dejar vacía', () => {
+      montar(conColor(VARIOS, { required: false }));
+      elegir('Rojo');
+      elegir('Sin elegir');
+      expect(lista()).toHaveTextContent('Elige un color');
     });
 
     it('sin elegir avisa y lleva el foco a ESE campo, aunque antes haya otro de color', () => {

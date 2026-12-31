@@ -218,7 +218,7 @@ export default function Ficha({ producto: p, info }: Props) {
       setIntentoSinDatos(true);
       cajaDeCampos.current
         ?.querySelectorAll('.pdp-campo')
-        [primeroConError]?.querySelector<HTMLElement>('input, select')
+        [primeroConError]?.querySelector<HTMLElement>('input, select, [role="combobox"]')
         ?.focus();
       return;
     }
